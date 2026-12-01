@@ -28,3 +28,25 @@ class AndroidRamdisk(unittest.TestCase):
     good=gzip.compress(archive(entries()))
     for bad in [good+good,gzip.compress(b'x'*(MAX_CPIO+1))]:
       with self.subTest(size=len(bad)),self.assertRaisesRegex(ValueError,'bounded complete'):ramdisk(bad)
+
+class GroupedInputAdmission(unittest.TestCase):
+ def evidence(self):
+  from prepare_android_direct_boot import GROUPED_SOURCE_COMMIT,GROUPED_IMAGE_SHA
+  vm={'passed':True,'kernel_sha256':GROUPED_IMAGE_SHA,'android_ramdisk_sha256':'a'*64,'system_sha256':'b'*64,'kernel_panic':False,'critical_service_abort':False,'init_fatal_reboot':False,'bootstrap_failure_reboot':False,'system_read_only':True,'network_attached':False,'selinux_enforcing_requested':True}
+  return {'source_commit':GROUPED_SOURCE_COMMIT,'native_build_passed':True,'installed_output_audit_passed':True,'artifact_download_verified':True,'permanent_results_verified':True,'system_partition_bytes':1692925952,'ramdisk_sha256':'a'*64,'system_raw_sha256':'b'*64,'vm':{m:dict(vm,virtualization=m) for m in ['on','off']}}
+ def test_exact_saved_build_vm_and_kernel_can_be_packaged_offline(self):
+  from prepare_android_direct_boot import input_contract,GROUPED_IMAGE_SHA
+  self.assertEqual(input_contract(GROUPED_IMAGE_SHA,'a'*64,self.evidence())['kernel_sha256'],GROUPED_IMAGE_SHA)
+ def test_missing_saved_results_cannot_admit_packaging(self):
+  from prepare_android_direct_boot import input_contract,GROUPED_IMAGE_SHA
+  for flag in ['native_build_passed','installed_output_audit_passed','artifact_download_verified','permanent_results_verified']:
+   q=self.evidence();q[flag]=False
+   with self.assertRaises(ValueError):input_contract(GROUPED_IMAGE_SHA,'a'*64,q)
+ def test_vm_for_different_or_failing_images_cannot_admit_packaging(self):
+  from prepare_android_direct_boot import input_contract,GROUPED_IMAGE_SHA
+  for key,value in [('system_sha256','c'*64),('critical_service_abort',True),('network_attached',True),('system_read_only',False)]:
+   q=self.evidence();q['vm']['on'][key]=value
+   with self.assertRaises(ValueError):input_contract(GROUPED_IMAGE_SHA,'a'*64,q)
+ def test_new_kernel_cannot_bypass_qualification_via_old_path(self):
+  from prepare_android_direct_boot import input_contract,GROUPED_IMAGE_SHA
+  with self.assertRaises(ValueError):input_contract(GROUPED_IMAGE_SHA,'a'*64)

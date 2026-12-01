@@ -10,6 +10,8 @@ from audit_trial_loader_contract import audit
 
 ROOT=Path(__file__).resolve().parents[1]
 IMAGE_SHA='c83baf995268af14e0a4ba3faac683ee2ee4d6d1c4717a675d7eaccea20337b6'
+GROUPED_IMAGE_SHA='bca524af3c540c3f1d9dbadba7c4608b657e9b6f606e3c73d3074da316e50972'
+GROUPED_SOURCE_COMMIT='b57c6607a4e5123e1c67988307de71a045a7d821'
 MAX_CPIO=8*1024*1024
 def sha(data):return hashlib.sha256(data).hexdigest()
 
@@ -50,17 +52,34 @@ def ramdisk(data):
     if 'fstab.douglas' not in entries or fstab!=expected:raise ValueError('Exact system-only first-stage fstab required')
     return archive,{'compressed_sha256':sha(data),'unpacked_bytes':len(archive),'unpacked_sha256':sha(archive),'entries':entries,'identical_directory_duplicates':duplicates,'first_stage_init_arm32_static':True,'exact_system_only_fstab':True}
 
-def prepare(kernel,template,android_ramdisk,installed_lk,package_lk,output,fdtget,fdtput):
+def input_contract(image_digest,ramdisk_digest,qualification=None):
+    if qualification is None:
+        expected=json.loads((ROOT/'evidence/android-integration-source/first-image-build-result.json').read_text())
+        if image_digest!=IMAGE_SHA:raise ValueError('Completed Android-support Image required')
+        if ramdisk_digest!=expected['artifacts']['ramdisk.img']['sha256']:raise ValueError('Exact compiled/audited Android ramdisk required')
+        return {'kernel_sha256':IMAGE_SHA,'qualification':'Original first-image build identity'}
+    if qualification.get('source_commit')!=GROUPED_SOURCE_COMMIT or image_digest!=GROUPED_IMAGE_SHA:raise ValueError('Exact grouped source/kernel identity required')
+    flags=['native_build_passed','installed_output_audit_passed','artifact_download_verified','permanent_results_verified']
+    if any(qualification.get(k) is not True for k in flags):raise ValueError('Saved native output and permanent readback evidence required')
+    if qualification.get('system_partition_bytes')!=1692925952 or qualification.get('ramdisk_sha256')!=ramdisk_digest:raise ValueError('Exact grouped image geometry/ramdisk required')
+    system=qualification.get('system_raw_sha256')
+    if not isinstance(system,str) or not re.fullmatch('[a-f0-9]{64}',system):raise ValueError('Expanded system digest required')
+    for mode in ['on','off']:
+        vm=qualification.get('vm',{}).get(mode,{})
+        if vm.get('passed') is not True or vm.get('virtualization')!=mode or vm.get('kernel_sha256')!=image_digest or vm.get('android_ramdisk_sha256')!=ramdisk_digest or vm.get('system_sha256')!=system:raise ValueError('Matching actual Android bootstrap VM evidence required')
+        if any(vm.get(k) is not False for k in ['kernel_panic','critical_service_abort','init_fatal_reboot','bootstrap_failure_reboot']):raise ValueError('Unresolved Android bootstrap failure')
+        if vm.get('system_read_only') is not True or vm.get('network_attached') is not False or vm.get('selinux_enforcing_requested') is not True:raise ValueError('Read-only enforcing VM contract required')
+    return {'kernel_sha256':GROUPED_IMAGE_SHA,'qualification':'Grouped saved build and actual Android bootstrap VM','evidence_sha256':sha(json.dumps(qualification,sort_keys=True).encode())}
+
+def prepare(kernel,template,android_ramdisk,installed_lk,package_lk,output,fdtget,fdtput,qualification=None):
     if output.exists():raise ValueError('Fresh output directory required')
     runtime=json.loads((ROOT/'evidence/graphics-source/graphics-interaction-runtime-result.json').read_text())
     previous=json.loads((template/'report.json').read_text());source=template/'dt/graphics-preview-private.dtb'
     if sha((template/'boot-full.img').read_bytes())!=runtime['candidate_sha256'] or runtime.get('interaction_qualified') is not True or runtime.get('return_to_twrp_verified') is not True:raise ValueError('Observed graphics/return template required')
     if sha(source.read_bytes())!=previous['dt_sha256']:raise ValueError('Observed DT hash mismatch')
     image=(kernel/'Image').read_bytes();compressed=(kernel/'Image.gz').read_bytes()
-    if sha(image)!=IMAGE_SHA:raise ValueError('Completed Android-support Image required')
     rd_bytes=android_ramdisk.read_bytes()
-    expected=json.loads((ROOT/'evidence/android-integration-source/first-image-build-result.json').read_text())
-    if sha(rd_bytes)!=expected['artifacts']['ramdisk.img']['sha256']:raise ValueError('Exact compiled/audited Android ramdisk required')
+    identity=input_contract(sha(image),sha(rd_bytes),json.loads(qualification.read_text()) if qualification else None)
     archive,rd_report=ramdisk(rd_bytes)
     rd=lzma.compress(archive,format=lzma.FORMAT_XZ,check=lzma.CHECK_CRC32,filters=[{'id':lzma.FILTER_LZMA2,'dict_size':8*1024*1024,'preset':6}])
     if lzma.decompress(rd)!=archive:raise ValueError('Lossless Android ramdisk re-encoding failed')
@@ -85,12 +104,13 @@ def prepare(kernel,template,android_ramdisk,installed_lk,package_lk,output,fdtge
     candidate=bytearray(candidate);candidate[64:576]=cmdline.encode()+bytes(512-len(cmdline.encode()));candidate=bytes(candidate)
     loader=audit(installed_lk.read_bytes(),package_lk.read_bytes(),candidate,expected_candidate_sha=sha(candidate))
     loader['next_decision']='Static loader/container checks only; use the grouped Android T1 session for physical acceptance. No new instrumentation gate.'
-    if loader['candidate']['decoded_sha256']!=IMAGE_SHA or loader['candidate']['dt_sha256']!=sha(data):raise ValueError('Independent original-loader roundtrip failed')
-    report.update(scope='Offline integrated Android direct boot package; not physical authorization',partition_sha256=sha(candidate),source_sha256=sha(Path(__file__).read_bytes()),original_pack_source_sha256=sha((ROOT/'scripts/pack_graphics_boot.py').read_bytes()),observed_graphics_template_sha256=runtime['candidate_sha256'],hardware_dt_nodes_unchanged=True,android_ramdisk=rd_report,ramdisk_bytes=len(rd),ramdisk_sha256=sha(rd),dt_sha256=sha(data),nonce_sha256=sha(nonce),loader_static_audit=loader,androidboot_hardware='douglas',androidboot_selinux='enforcing',system_partition_bytes=1692925952,system_backup_required=True,physical_execution_admitted=False,recovery_writes_allowed=False,userdata_writes_allowed=False)
+    if loader['candidate']['decoded_sha256']!=identity['kernel_sha256'] or loader['candidate']['dt_sha256']!=sha(data):raise ValueError('Independent original-loader roundtrip failed')
+    report.update(scope='Offline integrated Android direct boot package; not physical authorization',input_identity=identity,partition_sha256=sha(candidate),source_sha256=sha(Path(__file__).read_bytes()),original_pack_source_sha256=sha((ROOT/'scripts/pack_graphics_boot.py').read_bytes()),observed_graphics_template_sha256=runtime['candidate_sha256'],hardware_dt_nodes_unchanged=True,android_ramdisk=rd_report,ramdisk_bytes=len(rd),ramdisk_sha256=sha(rd),dt_sha256=sha(data),nonce_sha256=sha(nonce),loader_static_audit=loader,androidboot_hardware='douglas',androidboot_selinux='enforcing',system_partition_bytes=1692925952,system_backup_required=True,physical_execution_admitted=False,recovery_writes_allowed=False,userdata_writes_allowed=False)
     for name,blob in [('boot-full.img',candidate),('initramfs.cpio.xz',rd),('trial-nonce-private.bin',nonce),('report.json',(json.dumps(report,indent=2)+'\n').encode())]:
         p=output/name;p.write_bytes(blob);p.chmod(0o600)
     return report
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for n in ['kernel','template','android-ramdisk','installed-lk','package-lk','output','fdtget','fdtput']:p.add_argument('--'+n,type=Path,required=True)
+    p.add_argument('--qualification',type=Path)
     a=p.parse_args();r=prepare(**vars(a));print(json.dumps({'offline_package_sha256':r['partition_sha256'],'payload_bytes':r['payload_bytes'],'ramdisk_unpacked_bytes':r['android_ramdisk']['unpacked_bytes'],'hardware_dt_nodes_unchanged':True,'physical_execution_admitted':False}))
