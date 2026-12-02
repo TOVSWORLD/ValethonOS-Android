@@ -1,13 +1,13 @@
 import gzip,sys,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from validate_android_bootstrap_vm import vm_ramdisk,assess
+from validate_android_bootstrap_vm import vm_ramdisk,assess,VM_SYSTEM
 from build_diagnostic_initramfs import archive
 from test_android_direct_boot import entries
 class AndroidBootstrapVM(unittest.TestCase):
  def test_vm_archive_changes_only_storage_entry_and_keeps_init(self):
-  original=archive(entries());data,delta=vm_ramdisk(gzip.compress(original));decoded=gzip.decompress(data)
-  self.assertIn(b'/dev/block/vda /system ext4 ro,barrier=1 wait,first_stage_mount',decoded)
+  original=archive(entries());data,delta=vm_ramdisk(gzip.compress(original),VM_SYSTEM);decoded=gzip.decompress(data)
+  self.assertIn(VM_SYSTEM.encode()+b' /system ext4 ro,barrier=1 wait,first_stage_mount',decoded)
   self.assertNotIn(b'/dev/block/mmcblk0p14',decoded);self.assertTrue(delta['original_android_init_unchanged'])
   for name,mode,payload,dev in entries():
    if name=='init':self.assertIn(payload,decoded)
@@ -24,5 +24,8 @@ class AndroidBootstrapVM(unittest.TestCase):
 class PlatformFstabVm(unittest.TestCase):
  def test_both_identical_hardware_fstab_names_use_the_vm_disk(self):
   from prepare_android_platform_aliases import with_platform_alias
-  original=gzip.compress(archive(entries()));fixed,_=with_platform_alias(original);data,proof=vm_ramdisk(fixed);decoded=gzip.decompress(data)
-  self.assertNotIn(b'/dev/block/mmcblk0p14',decoded);self.assertEqual(decoded.count(b'/dev/block/vda'),2);self.assertTrue(proof['original_android_init_unchanged'])
+  original=gzip.compress(archive(entries()));fixed,_=with_platform_alias(original);data,proof=vm_ramdisk(fixed,VM_SYSTEM);decoded=gzip.decompress(data)
+  self.assertNotIn(b'/dev/block/mmcblk0p14',decoded);self.assertEqual(decoded.count(VM_SYSTEM.encode()),2);self.assertTrue(proof['original_android_init_unchanged'])
+
+ def test_named_lookup_cannot_be_hidden_by_unpartitioned_disk_model(self):
+  with self.assertRaisesRegex(ValueError,'named GPT'):vm_ramdisk(gzip.compress(archive(entries())))

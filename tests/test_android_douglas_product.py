@@ -8,7 +8,7 @@ class DouglasSourceGuard(unittest.TestCase):
   self.assertNotIn('BOARD_SUPER_PARTITION_SIZE',board)
  def test_first_home_fstab_never_mounts_original_userdata_or_cache(self):
   rows=[x.split() for x in (DEVICE/'init/fstab.douglas').read_text().splitlines() if x.strip() and not x.startswith('#')]
-  self.assertEqual(len(rows),1);self.assertEqual(rows[0][:4],['/dev/block/mmcblk0p14','/system','ext4','ro,barrier=1']);self.assertEqual(rows[0][4],'wait,first_stage_mount')
+  self.assertEqual(len(rows),1);self.assertEqual(rows[0][:4],['/dev/block/platform/soc/11230000.mmc/by-name/system','/system','ext4','ro,barrier=1']);self.assertEqual(rows[0][4],'wait,first_stage_mount')
   init=(DEVICE/'init/init.douglas.rc').read_text();self.assertIn('mount tmpfs tmpfs /data',init);self.assertNotRegex(init,r'\b(format|wipe|mke2fs|mkfs)\b')
  def test_build_does_not_emit_flashable_recovery_or_userdata_images(self):
   product=(DEVICE/'valethon_douglas.mk').read_text()

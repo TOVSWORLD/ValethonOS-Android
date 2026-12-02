@@ -1,0 +1,63 @@
+{
+  "scope": "Boot-only first-stage named-partition lookup correction",
+  "physical_prior_failure": "Failed to create devices required for first stage mount",
+  "returned_to_original_twrp_verified": true,
+  "raw_partition_negative_control_reproduced": true,
+  "base_ramdisk_sha256": "71aa869ffb0805bbd4f986b650f3f8c51e1ff4f4d3776e92f10f622224e36873",
+  "ramdisk_sha256": "2b24c85d7abf49e5ea14068741e47ec8fd6e6c9875fb0dcf28652fde8b74ed7e",
+  "system_raw_sha256": "b53b0fc4c0b3d7c843d4c825ce5e520a87975e7f3cb552e7baaadbb830c446ab",
+  "target_block_device": "/dev/block/platform/soc/11230000.mmc/by-name/system",
+  "partition_name": "system",
+  "partition_number": 14,
+  "changed_entries": [
+    "fstab.douglas",
+    "fstab.mt8163"
+  ],
+  "fstab_only_delta_verified": true,
+  "init_unchanged": true,
+  "system_image_unchanged": true,
+  "kernel_image_unchanged": true,
+  "physical_execution_admitted": false,
+  "boot_sha256": "2753b171739d402d48a68f846244e011513b52f59fc699e2b75c0e3d527c6ca7",
+  "hardware_dt_nodes_unchanged": true,
+  "focused_tests_passed": 62,
+  "native_rebuild": false,
+  "vm": {
+    "on": {
+      "passed": true,
+      "first_stage_started": true,
+      "second_stage_started": true,
+      "selinux_policy_load_reached": true,
+      "apex_bootstrap_exited_zero": true,
+      "post_fs_data_reached": true,
+      "kernel_panic": false,
+      "critical_service_abort": false,
+      "init_fatal_reboot": false,
+      "hardware_boot_property": "mt8163",
+      "named_partition_model": true,
+      "partition_number": 14,
+      "partition_name": "system",
+      "system_read_only": true,
+      "network_attached": false,
+      "virtualization": "on"
+    },
+    "off": {
+      "passed": true,
+      "first_stage_started": true,
+      "second_stage_started": true,
+      "selinux_policy_load_reached": true,
+      "apex_bootstrap_exited_zero": true,
+      "post_fs_data_reached": true,
+      "kernel_panic": false,
+      "critical_service_abort": false,
+      "init_fatal_reboot": false,
+      "hardware_boot_property": "mt8163",
+      "named_partition_model": true,
+      "partition_number": 14,
+      "partition_name": "system",
+      "system_read_only": true,
+      "network_attached": false,
+      "virtualization": "off"
+    }
+  }
+}

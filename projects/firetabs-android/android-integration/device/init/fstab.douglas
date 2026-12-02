@@ -1,2 +1,2 @@
 # Existing system partition only. No userdata/cache/metadata mount or format entry.
-/dev/block/mmcblk0p14 /system ext4 ro,barrier=1 wait,first_stage_mount
+/dev/block/platform/soc/11230000.mmc/by-name/system /system ext4 ro,barrier=1 wait,first_stage_mount

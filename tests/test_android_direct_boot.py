@@ -77,3 +77,22 @@ class PlatformAliasPackageAdmission(unittest.TestCase):
   with self.assertRaises(ValueError):input_contract(GROUPED_IMAGE_SHA,'c'*64,q)
   q=self.alias_evidence();q['hardware_aliases']['selinux_labels_preserved']=False
   with self.assertRaises(ValueError):input_contract(GROUPED_IMAGE_SHA,'c'*64,q)
+
+class PartitionLookupAdmission(unittest.TestCase):
+ def evidence(self):
+  q=PlatformAliasPackageAdmission.alias_evidence(self)
+  old='71aa869ffb0805bbd4f986b650f3f8c51e1ff4f4d3776e92f10f622224e36873';system='b53b0fc4c0b3d7c843d4c825ce5e520a87975e7f3cb552e7baaadbb830c446ab'
+  q['hardware_aliases'].update(ramdisk_sha256=old,system_raw_sha256=system);q['hardware_aliases']['ramdisk']['result_sha256']=old
+  q['ramdisk_sha256']='e'*64;q['system_raw_sha256']=system
+  q['partition_fstab']={'base_ramdisk_sha256':old,'ramdisk_sha256':'e'*64,'system_raw_sha256':system,'target_block_device':'/dev/block/platform/soc/11230000.mmc/by-name/system','partition_name':'system','partition_number':14,'changed_entries':['fstab.douglas','fstab.mt8163'],'fstab_only_delta_verified':True,'init_unchanged':True,'system_image_unchanged':True,'kernel_image_unchanged':True}
+  for vm in q['vm'].values():vm.update(android_ramdisk_sha256='e'*64,system_sha256=system,named_partition_model=True,partition_number=14,partition_name='system')
+  return q
+ def test_named_partition_proof_admitted_but_old_whole_disk_vm_rejected(self):
+  from prepare_android_direct_boot import input_contract,GROUPED_IMAGE_SHA
+  q=self.evidence();input_contract(GROUPED_IMAGE_SHA,'e'*64,q)
+  q['vm']['off']['named_partition_model']=False
+  with self.assertRaisesRegex(ValueError,'GPT'):input_contract(GROUPED_IMAGE_SHA,'e'*64,q)
+ def test_changed_system_cannot_claim_boot_only_correction(self):
+  from prepare_android_direct_boot import input_contract,GROUPED_IMAGE_SHA
+  q=self.evidence();q['partition_fstab']['system_image_unchanged']=False
+  with self.assertRaisesRegex(ValueError,'unchanged-system'):input_contract(GROUPED_IMAGE_SHA,'e'*64,q)

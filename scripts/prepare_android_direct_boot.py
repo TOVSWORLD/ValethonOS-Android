@@ -52,6 +52,8 @@ def ramdisk(data):
     if any(struct.unpack_from('<I',init,phoff+i*entsize)[0]==3 for i in range(count)):raise ValueError('First-stage init must not require a dynamic interpreter')
     if 'fstab.mt8163' in entries and (entries['fstab.mt8163']['sha256']!=entries.get('fstab.douglas',{}).get('sha256') or not stat.S_ISREG(entries['fstab.mt8163']['mode'])):raise ValueError('Platform fstab alias must match exact system-only fstab')
     expected=(ROOT/'projects/firetabs-android/android-integration/device/init/fstab.douglas').read_bytes()
+    if sha(data) in [GROUPED_BASE_RAMDISK,'71aa869ffb0805bbd4f986b650f3f8c51e1ff4f4d3776e92f10f622224e36873']:
+        expected=expected.replace(b'/dev/block/platform/soc/11230000.mmc/by-name/system',b'/dev/block/mmcblk0p14')
     if 'fstab.douglas' not in entries or fstab!=expected:raise ValueError('Exact system-only first-stage fstab required')
     return archive,{'compressed_sha256':sha(data),'unpacked_bytes':len(archive),'unpacked_sha256':sha(archive),'entries':entries,'identical_directory_duplicates':duplicates,'first_stage_init_arm32_static':True,'exact_system_only_fstab':True}
 
@@ -68,15 +70,24 @@ def input_contract(image_digest,ramdisk_digest,qualification=None):
     system=qualification.get('system_raw_sha256')
     if not isinstance(system,str) or not re.fullmatch('[a-f0-9]{64}',system):raise ValueError('Expanded system digest required')
     aliases=qualification.get('hardware_aliases')
+    lookup=qualification.get('partition_fstab')
+    alias_ramdisk_digest=ramdisk_digest
+    if lookup is not None:
+        if system!='b53b0fc4c0b3d7c843d4c825ce5e520a87975e7f3cb552e7baaadbb830c446ab':raise ValueError('Unchanged saved alias system required')
+        if lookup.get('base_ramdisk_sha256')!='71aa869ffb0805bbd4f986b650f3f8c51e1ff4f4d3776e92f10f622224e36873' or lookup.get('ramdisk_sha256')!=ramdisk_digest or lookup.get('system_raw_sha256')!=system:raise ValueError('Exact saved partition-lookup provenance required')
+        if lookup.get('target_block_device')!='/dev/block/platform/soc/11230000.mmc/by-name/system' or lookup.get('partition_name')!='system' or lookup.get('partition_number')!=14 or set(lookup.get('changed_entries',[]))!={'fstab.douglas','fstab.mt8163'}:raise ValueError('Exact named system-only lookup required')
+        if any(lookup.get(k) is not True for k in ['fstab_only_delta_verified','init_unchanged','system_image_unchanged','kernel_image_unchanged']):raise ValueError('Boot-only unchanged-system proof required')
+        if aliases is None:raise ValueError('Prior platform alias provenance required')
+        alias_ramdisk_digest=lookup['base_ramdisk_sha256']
     hardware='douglas'
     if aliases is not None:
         expected_aliases={('/system/vendor/etc/fstab.douglas','/system/vendor/etc/fstab.mt8163'),('/system/vendor/etc/init/hw/init.douglas.rc','/system/vendor/etc/init/hw/init.mt8163.rc')}
-        if aliases.get('base_ramdisk_sha256')!=GROUPED_BASE_RAMDISK or aliases.get('base_system_sha256')!=GROUPED_BASE_SYSTEM or aliases.get('ramdisk_sha256')!=ramdisk_digest or aliases.get('system_raw_sha256')!=system:raise ValueError('Exact offline alias provenance required')
+        if aliases.get('base_ramdisk_sha256')!=GROUPED_BASE_RAMDISK or aliases.get('base_system_sha256')!=GROUPED_BASE_SYSTEM or aliases.get('ramdisk_sha256')!=alias_ramdisk_digest or aliases.get('system_raw_sha256')!=system:raise ValueError('Exact offline alias provenance required')
         if any(aliases.get(k) is not True for k in ['alias_only_delta_verified','selinux_labels_preserved','filesystem_check_passed']) or aliases.get('kernel_changed') is not False:raise ValueError('Alias-only unchanged-kernel/SELinux proof required')
         rows=aliases.get('system_aliases',[])
         if len(rows)!=2 or {(r.get('source'),r.get('alias')) for r in rows}!=expected_aliases or any(r.get('same_inode_verified') is not True or r.get('selinux_label_preserved') is not True for r in rows):raise ValueError('Exact vendor lookup aliases required')
         rd=aliases.get('ramdisk',{})
-        if rd.get('only_added_entry')!='fstab.mt8163' or rd.get('original_entries_unchanged') is not True or rd.get('init_unchanged') is not True or rd.get('result_sha256')!=ramdisk_digest:raise ValueError('Exact first-stage alias with unchanged init required')
+        if rd.get('only_added_entry')!='fstab.mt8163' or rd.get('original_entries_unchanged') is not True or rd.get('init_unchanged') is not True or rd.get('result_sha256')!=alias_ramdisk_digest:raise ValueError('Exact first-stage alias with unchanged init required')
         hardware='mt8163'
     elif ramdisk_digest!=GROUPED_BASE_RAMDISK:
         raise ValueError('Unknown grouped ramdisk delta')
@@ -85,6 +96,7 @@ def input_contract(image_digest,ramdisk_digest,qualification=None):
         if vm.get('passed') is not True or vm.get('virtualization')!=mode or vm.get('kernel_sha256')!=image_digest or vm.get('android_ramdisk_sha256')!=ramdisk_digest or vm.get('system_sha256')!=system:raise ValueError('Matching actual Android bootstrap VM evidence required')
         if any(vm.get(k) is not False for k in ['kernel_panic','critical_service_abort','init_fatal_reboot','bootstrap_failure_reboot']):raise ValueError('Unresolved Android bootstrap failure')
         if aliases is not None and vm.get('hardware_boot_property')!='mt8163':raise ValueError('Actual bootloader hardware property must be VM-qualified')
+        if lookup is not None and (vm.get('named_partition_model') is not True or vm.get('partition_number')!=14 or vm.get('partition_name')!='system'):raise ValueError('Named GPT partition14 VM evidence required')
         if vm.get('system_read_only') is not True or vm.get('network_attached') is not False or vm.get('selinux_enforcing_requested') is not True:raise ValueError('Read-only enforcing VM contract required')
     return {'kernel_sha256':GROUPED_IMAGE_SHA,'hardware_boot_property':hardware,'qualification':'Grouped saved build and actual Android bootstrap VM','evidence_sha256':sha(json.dumps(qualification,sort_keys=True).encode())}
 

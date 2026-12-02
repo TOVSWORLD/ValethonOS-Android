@@ -15,6 +15,7 @@ def inputs(case):
     m=json.loads((case/'case-manifest-private.json').read_text())
     if m.get('scope')!='android-t1-1' or m.get('recovery_sha256')!=RECOVERY_SHA:raise ValueError('Exact Android T1/recovery contract required')
     if 'expected_system_before_sha256' in m and (not isinstance(m['expected_system_before_sha256'],str) or not re.fullmatch('[a-f0-9]{64}',m['expected_system_before_sha256'])):raise ValueError('Pinned pre-install system digest required')
+    install_mode(m)
     sizes={'boot':BOOT_BYTES,'system':SYSTEM_BYTES,'original_boot':BOOT_BYTES,'original_system':SYSTEM_BYTES}
     for key,name in FILES.items():
         p=case/name;row=m['files'][key]
@@ -24,10 +25,15 @@ def inputs(case):
     with (case/FILES['system']).open('rb') as f:f.seek(1080);magic=f.read(2)
     if magic!=b'\x53\xef':raise ValueError('Raw ext4 image required; do not write sparse container')
     return m
+def install_mode(m):
+    mode=m.get('install_mode','full')
+    if mode not in {'full','boot-only'}:raise ValueError('Explicit install mode required')
+    if mode=='boot-only' and m.get('expected_system_before_sha256')!=m['files']['system']['sha256']:raise ValueError('Boot-only requires unchanged installed system')
+    return mode
 def authorization(case,m):
     a=json.loads((case/'owner-authorization-private.json').read_text())
     if a.get('owner_approved') is not True:raise ValueError('Exact candidate owner authorization required')
-    expected={'scope':'android-t1-1','owner_approved':True,'boot_sha256':m['files']['boot']['sha256'],'system_sha256':m['files']['system']['sha256'],'original_system_sha256':m['files']['original_system']['sha256'],'nonce_sha256':m['nonce_sha256'],'runner_sha256':sha(Path(__file__).read_bytes()),'selector_file_sha256':sha((case/'selector-private.json').read_bytes()),'return_config_sha256':sha((case/'return-config-private.json').read_bytes()),'return_runner_sha256':sha((Path(__file__).parent/'run_android_t1_return.py').read_bytes()),'case_manifest_sha256':sha((case/'case-manifest-private.json').read_bytes()),'support_sha256':{n:sha((Path(__file__).parent/n).read_bytes()) for n in ['restore_diagnostic_boot.py','display_direct_device.py']},'maximum_boot_writes':1,'maximum_system_writes':1,'maximum_original_restore_writes':1,'recovery_writes_allowed':False,'userdata_writes_allowed':False,'automatic_trial_retry':False}
+    expected={'scope':'android-t1-1','owner_approved':True,'boot_sha256':m['files']['boot']['sha256'],'system_sha256':m['files']['system']['sha256'],'original_system_sha256':m['files']['original_system']['sha256'],'nonce_sha256':m['nonce_sha256'],'runner_sha256':sha(Path(__file__).read_bytes()),'selector_file_sha256':sha((case/'selector-private.json').read_bytes()),'return_config_sha256':sha((case/'return-config-private.json').read_bytes()),'return_runner_sha256':sha((Path(__file__).parent/'run_android_t1_return.py').read_bytes()),'case_manifest_sha256':sha((case/'case-manifest-private.json').read_bytes()),'support_sha256':{n:sha((Path(__file__).parent/n).read_bytes()) for n in ['restore_diagnostic_boot.py','display_direct_device.py']},'maximum_boot_writes':1,'maximum_system_writes':0 if install_mode(m)=='boot-only' else 1,'maximum_original_restore_writes':1,'recovery_writes_allowed':False,'userdata_writes_allowed':False,'automatic_trial_retry':False}
     if any(type(a.get(k)) is not type(v) or a.get(k)!=v for k,v in expected.items()):raise ValueError('Exact candidate owner authorization required')
     return a
 def load_selector(case,path):
@@ -88,27 +94,34 @@ def run(case,adb,action):
         boot_preflight(adb,(case/'original-boot.img').read_bytes(),{'boot':m['files']['original_boot'],'recovery':{'bytes':RECOVERY_BYTES,'sha256':RECOVERY_SHA}},m['files']['boot']['sha256'])
         p=case/'boot-request-private.json';receipt(p,{'requested':True,'candidate_boot_sha256':m['files']['boot']['sha256'],'at':time.time(),'maximum_boot_requests':1})
         adb.run(['reboot']);return {'boot_requested':True,'automatic_retry':False}
-    if action not in {'install','rollback'}:raise ValueError('Unknown action')
-    if action=='install':
+    if action not in {'install','install-boot-only','rollback'}:raise ValueError('Unknown action')
+    boot_only=install_mode(m)=='boot-only'
+    if action!='rollback' and (action=='install-boot-only')!=boot_only:raise ValueError('Install action must match authorized system write limit')
+    if action in {'install','install-boot-only'}:
         expected_boot=m['expected_boot_before_sha256'];expected_system=m.get('expected_system_before_sha256',m['files']['original_system']['sha256']);system_key='system';boot_key='boot'
     else:
         prior=json.loads((case/'install-receipt-private.json').read_text())
-        if prior.get('candidate_boot_sha256')!=m['files']['boot']['sha256'] or not prior.get('system_write_started'):raise ValueError('Owned install attempt required before rollback')
+        if prior.get('candidate_boot_sha256')!=m['files']['boot']['sha256'] or not (prior.get('system_write_started') or (boot_only and prior.get('boot_write_started'))):raise ValueError('Owned install attempt required before rollback')
         current=sha(adb.read(BOOT,BOOT_BYTES))
         if current not in {m['expected_boot_before_sha256'],m['files']['boot']['sha256']}:raise ValueError('Unrelated current boot; rollback stopped')
         expected_boot=current;expected_system=None;system_key='original_system';boot_key='original_boot'
     preflight(adb,case,m,expected_boot,expected_system)
-    p=case/(action+'-receipt-private.json')
+    receipt_action='install' if action=='install-boot-only' else action
+    p=case/(receipt_action+'-receipt-private.json')
     log={'scope':'android-t1-1','action':action,'candidate_boot_sha256':m['files']['boot']['sha256'],'system_write_started':False,'verified':False,'recovery_written':False,'userdata_written':False,'rebooted':False,'automatic_retry':False};receipt(p,log)
-    write_system(adb,case/FILES[system_key],m['files'][system_key]['sha256'],log,p)
+    if action=='install-boot-only':
+        log.update(system_readback_verified=True,system_written=False);update_receipt(p,log)
+    else:
+        write_system(adb,case/FILES[system_key],m['files'][system_key]['sha256'],log,p)
     # Boot-last means an incomplete system transfer leaves the known graphics boot intact.
     target=(case/FILES[boot_key]).read_bytes()
-    result=restore(adb,target,{'boot':m['files'][boot_key],'recovery':{'bytes':RECOVERY_BYTES,'sha256':RECOVERY_SHA}},expected_boot,case/(action+'-boot-receipt-private.json'),operation='Android T1 '+action+'; exact system verified before boot write')
+    log['boot_write_started']=True;update_receipt(p,log)
+    result=restore(adb,target,{'boot':m['files'][boot_key],'recovery':{'bytes':RECOVERY_BYTES,'sha256':RECOVERY_SHA}},expected_boot,case/(receipt_action+'-boot-receipt-private.json'),operation='Android T1 '+action+'; exact system verified before boot write')
     if not result.get('verified'):raise ValueError('Boot verification incomplete')
     log.update(verified=True,boot_readback_verified=True,finished_at=time.time());update_receipt(p,log)
     return {'action':action,'verified':True,'rebooted':False,'recovery_written':False,'userdata_written':False}
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--case',type=Path,required=True);p.add_argument('--selector-file',type=Path,required=True);p.add_argument('action',choices=['preflight','verify-installed','install','boot','rollback']);a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--case',type=Path,required=True);p.add_argument('--selector-file',type=Path,required=True);p.add_argument('action',choices=['preflight','verify-installed','install','install-boot-only','boot','rollback']);a=p.parse_args()
     selector=load_selector(a.case,a.selector_file)
     lock=(a.case/'.device-operation.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     print(json.dumps(run(a.case,AndroidAdb('adb',selector),a.action)))

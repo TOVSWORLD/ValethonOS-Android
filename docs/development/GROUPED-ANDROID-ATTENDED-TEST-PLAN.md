@@ -55,3 +55,29 @@ header/chosen boot arguments, keeps the observed hardware DT otherwise unchanged
 and passes the original loader checks. This corrected candidate is not yet a
 physical Android-home pass. Use a fresh nonce-bound attended case; never reboot
 the consumed failing case as though it were the correction.
+
+## December 2: named system partition, boot-only correction
+
+The alias-corrected physical trial passed the missing-fstab point, then failed
+with `Failed to create devices required for first stage mount`. It returned to
+verified TWRP; retained candidate boot/system and original recovery readbacks pass.
+The returned partition14 uevent has PARTNAME=system. Android's pinned first-stage
+initializer matches partition names before device basenames; raw mmcblk0p14 does
+not match system. A read-only GPT partition14 VM reproduces that exact fatal with
+raw vda14; changing only to its named platform lookup reaches both init stages,
+policy, APEX and post-fs-data. The old unpartitioned-vda model missed this case.
+
+Use `/dev/block/platform/soc/11230000.mmc/by-name/system` for both first-stage
+fstab aliases, derived from the compiled MMC0 DT node and pinned device-handler
+path construction. Retain the installed alias-corrected system and the same kernel.
+Qualify both VM modes using an actual GPT partition14 named system, exact payload
+hash, enforcing policy, read-only disk and no network. A named physical fstab
+cannot be qualified through the old whole-device mapping.
+
+Prepare a fresh nonce-bound boot package. Use explicit `install-boot-only` mode:
+verify current system against the retained candidate before writing boot, bind
+maximum_system_writes=0, and read back boot. Full install is rejected for this case.
+Preserve the original Lineage boot AND original system as rollback, independently
+of the installed test system. Recovery/userdata remain excluded. Observe one
+attended boot for five minutes, then return to verified TWRP. This is an offline
+fix and test plan; Android setup/home acceptance remains pending.
