@@ -20,3 +20,9 @@ class AndroidBootstrapVM(unittest.TestCase):
   self.assertTrue(assess(d)['passed'])
   for error in [b'Kernel panic',b'Failed to setup cpuset cgroup',b'bootstrap-apexd-failed']:
    self.assertFalse(assess(d+error)['passed'])
+
+class PlatformFstabVm(unittest.TestCase):
+ def test_both_identical_hardware_fstab_names_use_the_vm_disk(self):
+  from prepare_android_platform_aliases import with_platform_alias
+  original=gzip.compress(archive(entries()));fixed,_=with_platform_alias(original);data,proof=vm_ramdisk(fixed);decoded=gzip.decompress(data)
+  self.assertNotIn(b'/dev/block/mmcblk0p14',decoded);self.assertEqual(decoded.count(b'/dev/block/vda'),2);self.assertTrue(proof['original_android_init_unchanged'])

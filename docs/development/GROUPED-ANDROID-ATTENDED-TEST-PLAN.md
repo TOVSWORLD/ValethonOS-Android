@@ -27,3 +27,31 @@ do not add an original-Android round trip unless restoration is requested or
 needed. Keep a successful/failing candidate's evidence in issue #333. A failed
 screen/boot observation is not an Android-home pass. Do not rebuild this saved
 candidate merely to repeat logging proof.
+
+## December 2: platform-name correction after the first-stage failure
+
+The first attended saved candidate looped with `FirstStageMount not available`
+and `Attempted to kill init`. It returned to verified original TWRP; the installed
+candidate and recovery hashes remained exact. Source tracing at pinned init/core
+545d2487 and fs_mgr157112fc identifies failure to read a default fstab, before
+first-stage device creation/mount.
+
+The original recovery bootloader reports `androidboot.hardware=mt8163`, while the
+candidate and original VM supplied `douglas`. The failed kernel's complete cmdline
+was not captured. Changing only that hardware property to mt8163 in a VM using
+the same saved images reproduces the photographed fatal exactly.
+
+Retain the Douglas device name, but support the documented MediaTek hardware
+lookup too: add an identical `fstab.mt8163` in the ramdisk, an identical vendor
+fstab alias, and `init.mt8163.rc` alongside the existing vendor hardware-init RC.
+The last alias is required because core init imports `init.${ro.hardware}.rc`;
+it must retain the volatile-data and USB actions. The offline saved-image fix
+uses hard links for vendor aliases to preserve inode data and SELinux metadata.
+Existing files and native binaries are unchanged. No full build is needed.
+
+The corrected saved images pass read-only filesystem checks, both mt8163 VM
+modes and the Douglas compatibility VM. A fresh boot package uses mt8163 in its
+header/chosen boot arguments, keeps the observed hardware DT otherwise unchanged,
+and passes the original loader checks. This corrected candidate is not yet a
+physical Android-home pass. Use a fresh nonce-bound attended case; never reboot
+the consumed failing case as though it were the correction.

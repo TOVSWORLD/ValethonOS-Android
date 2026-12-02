@@ -11,6 +11,8 @@ from audit_trial_loader_contract import audit
 ROOT=Path(__file__).resolve().parents[1]
 IMAGE_SHA='c83baf995268af14e0a4ba3faac683ee2ee4d6d1c4717a675d7eaccea20337b6'
 GROUPED_IMAGE_SHA='bca524af3c540c3f1d9dbadba7c4608b657e9b6f606e3c73d3074da316e50972'
+GROUPED_BASE_RAMDISK='a7582a85a4201e912586dab0e4fe6351896e51ec7558c0e4b089ff15d67c5c01'
+GROUPED_BASE_SYSTEM='036e7b77b97eba8c4083e338c1f7d4d4b879b4a269a963f2751c5e75529f7f18'
 GROUPED_SOURCE_COMMIT='b57c6607a4e5123e1c67988307de71a045a7d821'
 MAX_CPIO=8*1024*1024
 def sha(data):return hashlib.sha256(data).hexdigest()
@@ -48,6 +50,7 @@ def ramdisk(data):
     phoff=struct.unpack_from('<I',init,28)[0];entsize,count=struct.unpack_from('<HH',init,42)
     if entsize!=32 or not 1<=count<=128 or phoff+count*entsize>len(init):raise ValueError('Invalid init ELF program headers')
     if any(struct.unpack_from('<I',init,phoff+i*entsize)[0]==3 for i in range(count)):raise ValueError('First-stage init must not require a dynamic interpreter')
+    if 'fstab.mt8163' in entries and (entries['fstab.mt8163']['sha256']!=entries.get('fstab.douglas',{}).get('sha256') or not stat.S_ISREG(entries['fstab.mt8163']['mode'])):raise ValueError('Platform fstab alias must match exact system-only fstab')
     expected=(ROOT/'projects/firetabs-android/android-integration/device/init/fstab.douglas').read_bytes()
     if 'fstab.douglas' not in entries or fstab!=expected:raise ValueError('Exact system-only first-stage fstab required')
     return archive,{'compressed_sha256':sha(data),'unpacked_bytes':len(archive),'unpacked_sha256':sha(archive),'entries':entries,'identical_directory_duplicates':duplicates,'first_stage_init_arm32_static':True,'exact_system_only_fstab':True}
@@ -64,12 +67,26 @@ def input_contract(image_digest,ramdisk_digest,qualification=None):
     if qualification.get('system_partition_bytes')!=1692925952 or qualification.get('ramdisk_sha256')!=ramdisk_digest:raise ValueError('Exact grouped image geometry/ramdisk required')
     system=qualification.get('system_raw_sha256')
     if not isinstance(system,str) or not re.fullmatch('[a-f0-9]{64}',system):raise ValueError('Expanded system digest required')
+    aliases=qualification.get('hardware_aliases')
+    hardware='douglas'
+    if aliases is not None:
+        expected_aliases={('/system/vendor/etc/fstab.douglas','/system/vendor/etc/fstab.mt8163'),('/system/vendor/etc/init/hw/init.douglas.rc','/system/vendor/etc/init/hw/init.mt8163.rc')}
+        if aliases.get('base_ramdisk_sha256')!=GROUPED_BASE_RAMDISK or aliases.get('base_system_sha256')!=GROUPED_BASE_SYSTEM or aliases.get('ramdisk_sha256')!=ramdisk_digest or aliases.get('system_raw_sha256')!=system:raise ValueError('Exact offline alias provenance required')
+        if any(aliases.get(k) is not True for k in ['alias_only_delta_verified','selinux_labels_preserved','filesystem_check_passed']) or aliases.get('kernel_changed') is not False:raise ValueError('Alias-only unchanged-kernel/SELinux proof required')
+        rows=aliases.get('system_aliases',[])
+        if len(rows)!=2 or {(r.get('source'),r.get('alias')) for r in rows}!=expected_aliases or any(r.get('same_inode_verified') is not True or r.get('selinux_label_preserved') is not True for r in rows):raise ValueError('Exact vendor lookup aliases required')
+        rd=aliases.get('ramdisk',{})
+        if rd.get('only_added_entry')!='fstab.mt8163' or rd.get('original_entries_unchanged') is not True or rd.get('init_unchanged') is not True or rd.get('result_sha256')!=ramdisk_digest:raise ValueError('Exact first-stage alias with unchanged init required')
+        hardware='mt8163'
+    elif ramdisk_digest!=GROUPED_BASE_RAMDISK:
+        raise ValueError('Unknown grouped ramdisk delta')
     for mode in ['on','off']:
         vm=qualification.get('vm',{}).get(mode,{})
         if vm.get('passed') is not True or vm.get('virtualization')!=mode or vm.get('kernel_sha256')!=image_digest or vm.get('android_ramdisk_sha256')!=ramdisk_digest or vm.get('system_sha256')!=system:raise ValueError('Matching actual Android bootstrap VM evidence required')
         if any(vm.get(k) is not False for k in ['kernel_panic','critical_service_abort','init_fatal_reboot','bootstrap_failure_reboot']):raise ValueError('Unresolved Android bootstrap failure')
+        if aliases is not None and vm.get('hardware_boot_property')!='mt8163':raise ValueError('Actual bootloader hardware property must be VM-qualified')
         if vm.get('system_read_only') is not True or vm.get('network_attached') is not False or vm.get('selinux_enforcing_requested') is not True:raise ValueError('Read-only enforcing VM contract required')
-    return {'kernel_sha256':GROUPED_IMAGE_SHA,'qualification':'Grouped saved build and actual Android bootstrap VM','evidence_sha256':sha(json.dumps(qualification,sort_keys=True).encode())}
+    return {'kernel_sha256':GROUPED_IMAGE_SHA,'hardware_boot_property':hardware,'qualification':'Grouped saved build and actual Android bootstrap VM','evidence_sha256':sha(json.dumps(qualification,sort_keys=True).encode())}
 
 def prepare(kernel,template,android_ramdisk,installed_lk,package_lk,output,fdtget,fdtput,qualification=None):
     if output.exists():raise ValueError('Fresh output directory required')
@@ -89,7 +106,7 @@ def prepare(kernel,template,android_ramdisk,installed_lk,package_lk,output,fdtge
     if sum(x=='valethon.direct_trial='+old for x in args)!=1:raise ValueError('Exact prior trial identity required')
     args=[x for x in args if not x.startswith(('valethon.direct_trial=','loglevel='))]
     if any(x.startswith(('androidboot.hardware=','androidboot.selinux=','androidboot.valethon_trial=')) for x in args):raise ValueError('Unexpected prior Android boot arguments')
-    args+=['loglevel=3','androidboot.hardware=douglas','androidboot.selinux=enforcing','androidboot.valethon_trial='+nonce.hex()]
+    args+=['loglevel=3','androidboot.hardware='+identity.get('hardware_boot_property','douglas'),'androidboot.selinux=enforcing','androidboot.valethon_trial='+nonce.hex()]
     cmdline=' '.join(args)
     if len(cmdline.encode())>=512:raise ValueError('Original header command-line field exceeded')
     for key,value in [('linux,initrd-start',INITRD_ADDRESS),('linux,initrd-end',INITRD_ADDRESS+len(rd))]:
@@ -105,7 +122,7 @@ def prepare(kernel,template,android_ramdisk,installed_lk,package_lk,output,fdtge
     loader=audit(installed_lk.read_bytes(),package_lk.read_bytes(),candidate,expected_candidate_sha=sha(candidate))
     loader['next_decision']='Static loader/container checks only; use the grouped Android T1 session for physical acceptance. No new instrumentation gate.'
     if loader['candidate']['decoded_sha256']!=identity['kernel_sha256'] or loader['candidate']['dt_sha256']!=sha(data):raise ValueError('Independent original-loader roundtrip failed')
-    report.update(scope='Offline integrated Android direct boot package; not physical authorization',input_identity=identity,partition_sha256=sha(candidate),source_sha256=sha(Path(__file__).read_bytes()),original_pack_source_sha256=sha((ROOT/'scripts/pack_graphics_boot.py').read_bytes()),observed_graphics_template_sha256=runtime['candidate_sha256'],hardware_dt_nodes_unchanged=True,android_ramdisk=rd_report,ramdisk_bytes=len(rd),ramdisk_sha256=sha(rd),dt_sha256=sha(data),nonce_sha256=sha(nonce),loader_static_audit=loader,androidboot_hardware='douglas',androidboot_selinux='enforcing',system_partition_bytes=1692925952,system_backup_required=True,physical_execution_admitted=False,recovery_writes_allowed=False,userdata_writes_allowed=False)
+    report.update(scope='Offline integrated Android direct boot package; not physical authorization',input_identity=identity,partition_sha256=sha(candidate),source_sha256=sha(Path(__file__).read_bytes()),original_pack_source_sha256=sha((ROOT/'scripts/pack_graphics_boot.py').read_bytes()),observed_graphics_template_sha256=runtime['candidate_sha256'],hardware_dt_nodes_unchanged=True,android_ramdisk=rd_report,ramdisk_bytes=len(rd),ramdisk_sha256=sha(rd),dt_sha256=sha(data),nonce_sha256=sha(nonce),loader_static_audit=loader,androidboot_hardware=identity.get('hardware_boot_property','douglas'),androidboot_selinux='enforcing',system_partition_bytes=1692925952,system_backup_required=True,physical_execution_admitted=False,recovery_writes_allowed=False,userdata_writes_allowed=False)
     for name,blob in [('boot-full.img',candidate),('initramfs.cpio.xz',rd),('trial-nonce-private.bin',nonce),('report.json',(json.dumps(report,indent=2)+'\n').encode())]:
         p=output/name;p.write_bytes(blob);p.chmod(0o600)
     return report

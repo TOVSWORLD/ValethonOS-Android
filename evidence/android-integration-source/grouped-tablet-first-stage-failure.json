@@ -1,0 +1,43 @@
+{
+  "scope": "Fresh attended grouped candidate failed before Android bootstrap; recovered to original TWRP",
+  "candidate_boot_sha256": "c1296bb101cdf9c78deb8c5416993d3859b7df7cfb5f60d4c137001d64f4a646",
+  "candidate_system_sha256": "036e7b77b97eba8c4083e338c1f7d4d4b879b4a269a963f2751c5e75529f7f18",
+  "candidate_writes": {
+    "boot": 1,
+    "system": 1
+  },
+  "software_test_boot_requests": 1,
+  "install_and_full_readback_passed": true,
+  "owner_observed_loop": true,
+  "owner_photo_fatal_lines": [
+    "init: FirstStageMount not available",
+    "Kernel panic - not syncing: Attempted to kill init!"
+  ],
+  "android_setup_home_observed": false,
+  "first_stage_fstab_failure": true,
+  "original_return_helper_calls": 1,
+  "return_to_twrp_verified": true,
+  "retained_candidate_and_recovery_verified": true,
+  "recovery_written": false,
+  "userdata_written_by_host": false,
+  "owner_power_untouched_confirmation_pending": true,
+  "pinned_init_revision": "545d2487e38192a2ce25040897ced877cf6b4f53",
+  "pinned_fs_mgr_revision": "157112fcbaa00b6e84c63146cfde249c56cd652c",
+  "source_condition": "FirstStageMount::Create returns error when ReadDefaultFstab fails, before first-stage device creation/mount",
+  "boot_configuration_comparison": {
+    "original_recovery_reported_hardware": "mt8163",
+    "candidate_packaged_hardware": "douglas",
+    "candidate_fstab_names": [
+      "fstab.douglas"
+    ],
+    "full_failed_kernel_cmdline_captured": false
+  },
+  "negative_vm_control": {
+    "same_saved_init_kernel_system": true,
+    "only_boot_property_changed": "androidboot.hardware=mt8163",
+    "same_photographed_fatal_reproduced": true,
+    "kernel_panic_reproduced": true
+  },
+  "next": "Exact offline aliases for mt8163 ramdisk/vendor fstab and vendor hardware-init RC, preserve labels, validate both hardware names before a fresh attended case",
+  "new_native_build_required": false
+}

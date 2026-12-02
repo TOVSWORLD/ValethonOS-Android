@@ -59,6 +59,9 @@ PRODUCT_VENDOR_PROPERTIES += \
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/media/bootanimation.zip:$(TARGET_COPY_OUT_SYSTEM)/media/bootanimation.zip \
     $(LOCAL_PATH)/init/fstab.douglas:$(TARGET_COPY_OUT_RAMDISK)/fstab.douglas \
+    $(LOCAL_PATH)/init/fstab.douglas:$(TARGET_COPY_OUT_RAMDISK)/fstab.mt8163 \
     $(LOCAL_PATH)/init/fstab.douglas:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.douglas \
+    $(LOCAL_PATH)/init/fstab.douglas:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.mt8163 \
     $(LOCAL_PATH)/init/init.douglas.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.douglas.rc \
+    $(LOCAL_PATH)/init/init.douglas.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.mt8163.rc \
     $(LOCAL_PATH)/init/ueventd.douglas.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc
