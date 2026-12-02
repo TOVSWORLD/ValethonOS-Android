@@ -101,3 +101,13 @@ class ProductContentsAudit(unittest.TestCase):
         self.assertFalse(result['tablet_runtime_verified'])
         self.assertEqual(result['storage_profile'], 'volatile-data')
         self.assertEqual(set(result['packages']), set(contents.REQUIRED))
+
+    def test_declared_arm64_profile_cannot_pass_with_only_package_names(self):
+        board=self.root/'device/valethon/douglas/BoardConfig.mk'
+        board.parent.mkdir(parents=True);board.write_text('TARGET_ARCH := arm64\n')
+        with self.assertRaisesRegex(ValueError,'Required built arm64 file missing'):
+            self.run_audit()
+
+    def test_native_arm64_check_rejects_a_32bit_binary(self):
+        path=self.product/'native';path.write_bytes(b'\x7fELF\x01\x01'+bytes(58))
+        with self.assertRaisesRegex(ValueError,'AArch64'):contents.arm64_elf(path)

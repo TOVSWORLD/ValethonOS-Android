@@ -6,14 +6,19 @@ from pathlib import Path
 SYSTEM_LIBRARIES={'libc.so','libdl.so','libm.so','liblog.so','libhardware.so','libnativewindow.so','libsync.so','libz.so'}
 FORBIDDEN_RUNTIME={'libhardware.so','liblog.so','libnativewindow.so','libsync.so'}
 
-def elf_info(data):
-    if len(data)<52 or data[:7]!=b'\x7fELF\x01\x01\x01':raise ValueError('Expected little-endian ELF32')
-    h=struct.unpack_from('<HHIIIIIHHHHHH',data,16)
-    if h[0]!=3 or h[1]!=40 or h[2]!=1:raise ValueError('Expected ARM ET_DYN library')
-    if h[6]&0x400:raise ValueError('Hard-float calling convention is not Android armeabi-v7a')
+def elf_info(data,architecture='arm'):
+    if architecture not in ['arm','arm64']:raise ValueError('Explicit Android ARM architecture required')
+    wide=architecture=='arm64';bits=64 if wide else 32;machine=183 if wide else 40
+    header_format='<HHIQQQIHHHHHH' if wide else '<HHIIIIIHHHHHH'
+    section_format='<IIQQQQIIQQ' if wide else '<IIIIIIIIII'
+    section_size=64 if wide else 40;dynamic_size=16 if wide else 8;symbol_size=24 if wide else 16
+    if len(data)<(64 if wide else 52) or data[:7]!=b'\x7fELF'+bytes([2 if wide else 1,1,1]):raise ValueError('Expected matching little-endian ELF'+str(bits))
+    h=struct.unpack_from(header_format,data,16)
+    if h[0]!=3 or h[1]!=machine or h[2]!=1:raise ValueError('Expected ARM ET_DYN library')
+    if not wide and h[6]&0x400:raise ValueError('Hard-float calling convention is not Android armeabi-v7a')
     offset,entrysize,count=h[5],h[10],h[11]
-    if entrysize!=40 or not 0<count<65536 or offset+entrysize*count>len(data):raise ValueError('Invalid section table')
-    sections=[struct.unpack_from('<IIIIIIIIII',data,offset+i*entrysize) for i in range(count)]
+    if entrysize!=section_size or not 0<count<65536 or offset+entrysize*count>len(data):raise ValueError('Invalid section table')
+    sections=[struct.unpack_from(section_format,data,offset+i*entrysize) for i in range(count)]
     def content(section):
         start,size=section[4],section[5]
         if start+size>len(data):raise ValueError('Truncated section')
@@ -27,18 +32,18 @@ def elf_info(data):
     for section in sections:
         if section[1]==6:
             raw=content(section);strings=content(sections[section[6]])
-            if len(raw)%8:raise ValueError('Malformed dynamic section')
-            for at in range(0,len(raw),8):
-                tag,value=struct.unpack_from('<iI',raw,at)
+            if len(raw)%dynamic_size:raise ValueError('Malformed dynamic section')
+            for at in range(0,len(raw),dynamic_size):
+                tag,value=struct.unpack_from('<qQ' if wide else '<iI',raw,at)
                 if tag==0:break
                 if tag==1:needed.append(string(strings,value))
                 elif tag==14:soname=string(strings,value)
                 elif tag in [15,29]:runpaths.append(string(strings,value))
         elif section[1]==11:
             raw=content(section);strings=content(sections[section[6]])
-            if section[9]!=16 or len(raw)%16:raise ValueError('Invalid dynamic symbols')
-            for at in range(0,len(raw),16):
-                name,value,size,info,other,index=struct.unpack_from('<IIIBBH',raw,at)
+            if section[9]!=symbol_size or len(raw)%symbol_size:raise ValueError('Invalid dynamic symbols')
+            for at in range(0,len(raw),symbol_size):
+                fields=struct.unpack_from('<IBBHQQ' if wide else '<IIIBBH',raw,at);name=fields[0];index=fields[3] if wide else fields[5]
                 if name and index==0:symbols.add(string(strings,name))
         elif section[1]==7:
             raw=content(section);at=0
@@ -50,21 +55,24 @@ def elf_info(data):
     if not soname or '/' in soname or not soname.endswith('.so'):raise ValueError('Android runtime SONAME must be an unversioned .so')
     if not android_api or android_api>37:raise ValueError('Missing/unsupported Android ABI note')
     if runpaths and any('/tmp/' in x or '/home/' in x or 'android_stub' in x for x in runpaths):raise ValueError('Build-host runtime search path leaked')
-    if any(x in needed for x in ['libc.so.6','libstdc++.so.6','ld-linux.so.3']):raise ValueError('glibc library cannot be packaged as Bionic')
-    return {'class':'ELF32','machine':'ARM','android_api':android_api,'soname':soname,'needed':sorted(set(needed)),'runpaths':runpaths,'undefined_symbols':sorted(symbols)}
+    if any(x in needed for x in ['libc.so.6','libstdc++.so.6','ld-linux.so.3','ld-linux-aarch64.so.1']):raise ValueError('glibc library cannot be packaged as Bionic')
+    return {'class':'ELF'+str(bits),'machine':'AArch64' if wide else 'ARM','android_api':android_api,'soname':soname,'needed':sorted(set(needed)),'runpaths':runpaths,'undefined_symbols':sorted(symbols)}
 
 def package(prefix,destination,patchelf):
     prefix=prefix.resolve();destination=destination.resolve()
     if destination.exists():raise ValueError('Package destination must be fresh')
     report=json.loads((prefix.parent/'bionic-build-report.json').read_text())
     if report.get('compiled') is not True or report.get('mesa_archive_sha256')!='04294f75d22e9f61cd1e050206bc48b3d39366e788f1803a3368e3d5a872ce18':raise ValueError('Qualified source-build report required')
+    architecture=report.get('architecture','arm')
+    if architecture not in ['arm','arm64']:raise ValueError('Unknown compiled graphics architecture')
+    if report.get('target')!=('aarch64-linux-android34' if architecture=='arm64' else 'armv7a-linux-androideabi34'):raise ValueError('Graphics compiler target mismatch')
     candidates=[p for p in prefix.rglob('*.so*') if p.is_file() and not p.is_symlink()]
     if any(p.name in FORBIDDEN_RUNTIME for p in candidates):raise ValueError('Link-only Android ABI library must not be shipped')
     # All installed runtimes must have been hashed by the completed build, not added afterward.
     for p in candidates:
         row=report['runtime_files'].get(str(p.relative_to(prefix)))
         if not row or hashlib.sha256(p.read_bytes()).hexdigest()!=row['sha256']:raise ValueError('Compiled library hash mismatch')
-    destination.mkdir(parents=True);arm=destination/'arm';arm.mkdir()
+    destination.mkdir(parents=True);arm=destination/architecture;arm.mkdir()
     infos={}
     try:
         for source in candidates:
@@ -74,7 +82,7 @@ def package(prefix,destination,patchelf):
             if not (name.startswith(('libEGL_valethon','libGLESv1_CM_valethon','libGLESv2_valethon')) or name=='libgallium_dri.so'):raise ValueError('Unexpected installed runtime: '+name)
             target=arm/name;shutil.copyfile(source,target)
             subprocess.run([patchelf,'--set-soname',name,str(target)],check=True,capture_output=True)
-            info=elf_info(target.read_bytes())
+            info=elf_info(target.read_bytes(),architecture)
             if name in infos:raise ValueError('Duplicate packaged SONAME')
             infos[name]=dict(info,sha256=hashlib.sha256(target.read_bytes()).hexdigest(),bytes=target.stat().st_size)
         required={'libEGL_valethon.so','libGLESv1_CM_valethon.so','libGLESv2_valethon.so','libgallium_dri.so'}
@@ -103,10 +111,10 @@ def package(prefix,destination,patchelf):
             '']
         for name,info in sorted(infos.items()):
             module=name.removesuffix('.so');dependencies=[x.removesuffix('.so') for x in info['needed']]
-            bp+=['cc_prebuilt_library_shared {',f'    name: "{module}",','    vendor: true,','    compile_multilib: "32",',f'    srcs: ["arm/{name}"],',('    relative_install_path: "egl",' if name!='libgallium_dri.so' else '    // Gallium dependency uses the standard vendor library search path.'),'    strip: { none: true },',f'    shared_libs: {json.dumps(dependencies)},','    check_elf_files: true,','}', '']
+            bp+=['cc_prebuilt_library_shared {',f'    name: "{module}",','    vendor: true,',f'    compile_multilib: "{64 if architecture=="arm64" else 32}",',f'    srcs: ["{architecture}/{name}"],',('    relative_install_path: "egl",' if name!='libgallium_dri.so' else '    // Gallium dependency uses the standard vendor library search path.'),'    strip: { none: true },',f'    shared_libs: {json.dumps(dependencies)},','    check_elf_files: true,','}', '']
         (destination/'Android.bp').write_text('\n'.join(bp))
         packages=sorted(x.removesuffix('.so') for x in infos)
-        (destination/'graphics-product.mk').write_text('# ARM32 graphics runtime built from pinned Mesa sources.\nPRODUCT_SOONG_NAMESPACES += vendor/valethon/graphics\nPRODUCT_PACKAGES += '+ ' \\\n    '.join(packages+['gralloc.minigbm','mapper.minigbm','android.hardware.graphics.allocator-service.minigbm','android.hardware.composer.hwc3-service.drm'])+'\nPRODUCT_VENDOR_PROPERTIES += ro.hardware.egl=valethon ro.hardware.gralloc=minigbm\n')
+        (destination/'graphics-product.mk').write_text('# '+architecture+' graphics runtime built from pinned Mesa sources.\nPRODUCT_SOONG_NAMESPACES += vendor/valethon/graphics\nPRODUCT_PACKAGES += '+ ' \\\n    '.join(packages+['gralloc.minigbm','mapper.minigbm','android.hardware.graphics.allocator-service.minigbm','android.hardware.composer.hwc3-service.drm'])+'\nPRODUCT_VENDOR_PROPERTIES += ro.hardware.egl=valethon ro.hardware.gralloc=minigbm\n')
         result={'scope':'ELF/package validation only; no Android image or runtime qualification','source_build':report,'libraries':infos,'runtime_verified':False,'package_files':{name:hashlib.sha256((destination/name).read_bytes()).hexdigest() for name in ['Android.bp','graphics-product.mk','NOTICE']},'release_license_audit_complete':False}
         (destination/'artifact-manifest.json').write_text(json.dumps(result,indent=2)+'\n')
         return result

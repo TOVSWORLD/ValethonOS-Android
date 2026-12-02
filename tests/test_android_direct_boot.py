@@ -96,3 +96,14 @@ class PartitionLookupAdmission(unittest.TestCase):
   from prepare_android_direct_boot import input_contract,GROUPED_IMAGE_SHA
   q=self.evidence();q['partition_fstab']['system_image_unchanged']=False
   with self.assertRaisesRegex(ValueError,'unchanged-system'):input_contract(GROUPED_IMAGE_SHA,'e'*64,q)
+
+
+class Arm64Ramdisk(unittest.TestCase):
+ def test_static_aarch64_init_admitted_but_dynamic_rejected(self):
+  for dynamic in [False,True]:
+   blob=bytearray(120);blob[:7]=b'\x7fELF\x02\x01\x01';struct.pack_into('<HH',blob,16,2,183);struct.pack_into('<Q',blob,32,64);struct.pack_into('<HH',blob,54,56,1);struct.pack_into('<I',blob,64,3 if dynamic else 1)
+   e=entries();e[1]=('init',stat.S_IFREG|0o750,bytes(blob),(0,0));data=gzip.compress(archive(e))
+   if dynamic:
+    with self.assertRaisesRegex(ValueError,'dynamic interpreter'):ramdisk(data)
+   else:
+    _,r=ramdisk(data);self.assertTrue(r['first_stage_init_arm64_static']);self.assertFalse(r['first_stage_init_arm32_static'])

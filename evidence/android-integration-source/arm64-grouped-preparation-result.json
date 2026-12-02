@@ -1,0 +1,100 @@
+{
+  "scope": "Arm64 grouped source/runtime preparation; not an Android image or tablet UI pass",
+  "reason": "Pinned Android NetBpfLoad requires64-bit system userspace on ACK6.18.34",
+  "pinned_connectivity_revision": "347fbd34b368d19f0d87e908ea101eed3601a731",
+  "kernel_sha256": "bca524af3c540c3f1d9dbadba7c4608b657e9b6f606e3c73d3074da316e50972",
+  "kernel_hardware_dt_changed": false,
+  "arm64_graphics_compiled": true,
+  "android_image_compiled": false,
+  "native_graphics_archive_sha256": "6c570a264aa4d830bb05f77104ec83dac0dc4f6423b4ffd68611c256de27fa2a",
+  "libraries": {
+    "libgallium_dri.so": {
+      "class": "ELF64",
+      "machine": "AArch64",
+      "android_api": 34,
+      "soname": "libgallium_dri.so",
+      "needed": [
+        "libc.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so",
+        "libsync.so"
+      ],
+      "sha256": "5a67aea2bad126778cf296c084c7e586209e469bb6bc05bc77fcf2aa45f8ef1b",
+      "bytes": 24269720
+    },
+    "libGLESv2_valethon.so": {
+      "class": "ELF64",
+      "machine": "AArch64",
+      "android_api": 34,
+      "soname": "libGLESv2_valethon.so",
+      "needed": [
+        "libc.so",
+        "libgallium_dri.so"
+      ],
+      "sha256": "78191e767376518cd9a75b76c22a2768193a75a4d685583f2260e050d9cff5e9",
+      "bytes": 138041
+    },
+    "libEGL_valethon.so": {
+      "class": "ELF64",
+      "machine": "AArch64",
+      "android_api": 34,
+      "soname": "libEGL_valethon.so",
+      "needed": [
+        "libc.so",
+        "libdl.so",
+        "libgallium_dri.so",
+        "libhardware.so",
+        "liblog.so",
+        "libm.so",
+        "libnativewindow.so",
+        "libsync.so"
+      ],
+      "sha256": "30f3be5242c41a44b6a40561c86f4779a4a188aa2ccf6dec8bf175a435619d61",
+      "bytes": 390776
+    },
+    "libGLESv1_CM_valethon.so": {
+      "class": "ELF64",
+      "machine": "AArch64",
+      "android_api": 34,
+      "soname": "libGLESv1_CM_valethon.so",
+      "needed": [
+        "libc.so",
+        "libgallium_dri.so"
+      ],
+      "sha256": "1bed80df91aba7f0047fc9cfc44fc0a76047b6afdd012cc7142a84b58e929a3e",
+      "bytes": 67849
+    }
+  },
+  "actual_source_runtime_staging_passed": true,
+  "public_tests": {
+    "run": 1136,
+    "skipped": 9,
+    "failed": 0
+  },
+  "context_only_extended_vm": {
+    "vm-on-300": {
+      "passed": false,
+      "bootstrap_failure_reboot": true,
+      "keymint_service_started": true,
+      "keymint_service_label_failure": false,
+      "gatekeeper_sharedsecret_context_denial": false,
+      "keystore_module_hash_ready": true,
+      "art_boot_completed": true,
+      "framework_startup_reached": false,
+      "log_sha256": "a13c07f229c39386367253691fe430efc057e38285fc6233441a699fe2b0804d"
+    },
+    "vm-off-300": {
+      "passed": false,
+      "bootstrap_failure_reboot": true,
+      "keymint_service_started": true,
+      "keymint_service_label_failure": false,
+      "gatekeeper_sharedsecret_context_denial": false,
+      "keystore_module_hash_ready": true,
+      "art_boot_completed": true,
+      "framework_startup_reached": false,
+      "log_sha256": "2e4c2978d61701143f83b34a6a795610e8f850c799a4f3cc581ea2729ac9f715"
+    }
+  },
+  "tablet_runtime_verified": false
+}

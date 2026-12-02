@@ -1,5 +1,33 @@
 # Saved grouped Android candidate: attended tablet test
 
+## Current: grouped native arm64 correction — December 2
+
+The third physical trial reached the image's Android shell (`console:/ $`) and
+returned to fully verified original TWRP. It did not reach animation/setup/home.
+Both extended offline runs with the narrow service context fixes reach KeyMint,
+keystore and ART, then reboot because the pinned BPF loader rejects ARM32 system
+userspace on ACK6.18.34. The older120-second pass covered bootstrap only. Do not
+repeat that consumed image or suppress the loader/version requirement.
+
+1. Prepare matching arm64 Mesa/EGL and an arm64-only Android product. Retain the
+   proven kernel/DT, hardware drivers, boot animation, fstab aliases/named system
+   lookup, enforcing policy and volatile-data isolation. Carry the exact KeyMint
+   and Gatekeeper context fixes together.
+2. Build real system/ramdisk outputs. Audit installed app_process64, services,
+   vendor lib64 graphics and the native runtime/network loader inside the APEX
+   payloads, as well as existing package, image-size and storage exclusions.
+3. Qualify both actual-init VM modes with named GPT partition14 and a longer
+   bounded window. Require positive later-stage startup and reject any
+   BPF-triggered or other shutdown; APEX/post-fs-data alone is insufficient.
+   Hardware-specific display acceptance remains a tablet test.
+4. Save and verify the grouped boot/system artifacts. Use a fresh nonce-bound
+   attended install/boot, observe animation and setup/home, check available USB
+   identity and return to verified TWRP. Preserve original boot+system rollback;
+   recovery and original userdata are excluded. No extra logging milestone.
+
+The following sections preserve earlier candidate plans and failed experiments;
+they are history, not instructions to repeat those images.
+
 The saved boot/system candidate has passed native output audit, both actual
 Android-bootstrap VM modes, read-only filesystem/partition geometry checks, and
 original-loader packaging with the observed hardware DT unchanged. These are

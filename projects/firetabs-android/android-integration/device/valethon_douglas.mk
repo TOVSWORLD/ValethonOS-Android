@@ -1,4 +1,6 @@
 LOCAL_PATH := device/valethon/douglas
+# Select native64 before aosp_base/core_minimal chooses zygote defaults.
+$(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/go_defaults.mk)
 $(call inherit-product, vendor/valethon/graphics/graphics-product.mk)
@@ -52,11 +54,11 @@ PRODUCT_PACKAGES += \
 PRODUCT_VENDOR_PROPERTIES += \
     ro.sf.lcd_density=160 \
     ro.opengles.version=131072 \
-    ro.zygote=zygote32 \
     debug.hwui.renderer=skiagl \
     debug.renderengine.backend=skiaglthreaded
 
 PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/init/valethon-first-home.rc:$(TARGET_COPY_OUT_SYSTEM)/etc/init/valethon-first-home.rc \
     $(LOCAL_PATH)/media/bootanimation.zip:$(TARGET_COPY_OUT_SYSTEM)/media/bootanimation.zip \
     $(LOCAL_PATH)/init/fstab.douglas:$(TARGET_COPY_OUT_RAMDISK)/fstab.douglas \
     $(LOCAL_PATH)/init/fstab.douglas:$(TARGET_COPY_OUT_RAMDISK)/fstab.mt8163 \

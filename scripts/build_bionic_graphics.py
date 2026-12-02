@@ -15,11 +15,13 @@ def digest(path,algorithm='sha256'):
         for chunk in iter(lambda:stream.read(1024*1024),b''):h.update(chunk)
     return h.hexdigest()
 
-def build(root,prior,jobs=2):
+def build(root,prior,jobs=2,architecture='arm',ndk_archive=None):
+    if architecture not in ['arm','arm64']:raise ValueError('Explicit Android ARM architecture required')
+    compiler_target,cpu_family,cpu=('aarch64-linux-android34','aarch64','aarch64') if architecture=='arm64' else ('armv7a-linux-androideabi34','arm','armv7-a')
     root=root.resolve();prior=prior.resolve()
     if jobs not in (1,2) or not prior.is_dir() or root==prior:raise ValueError('Isolated target and one/two jobs required')
     root.mkdir(parents=True,exist_ok=True)
-    report={'scope':'ARM32 Bionic graphics source build only','target':'armv7a-linux-androideabi34','mesa_archive_sha256':MESA_SHA,
+    report={'scope':'Android Bionic graphics source build only','architecture':architecture,'target':compiler_target,'mesa_archive_sha256':MESA_SHA,
         'libdrm_archive_sha256':DRM_SHA,'ndk_url':NDK_URL,'ndk_archive_sha1':NDK_SHA1,'steps':[],
         'compiled':False,'android_image_built':False,'device_access_performed':False,'runtime_verified':False}
     def save():(root/'bionic-build-report.json').write_text(json.dumps(report,indent=2)+'\n')
@@ -40,6 +42,11 @@ def build(root,prior,jobs=2):
         if not directory.exists():
             with tarfile.open(target) as archive:archive.extractall(root,filter='data')
     archive=root/'android-ndk-r30-linux.zip'
+    cached=Path(ndk_archive) if ndk_archive is not None else prior/archive.name
+    if ndk_archive is not None and not cached.is_file():raise ValueError('Explicit cached NDK archive required')
+    if not archive.exists() and cached.is_file():
+        if cached.stat().st_size!=NDK_BYTES or digest(cached,'sha1')!=NDK_SHA1:raise ValueError('Cached NDK integrity mismatch')
+        shutil.copyfile(cached,archive)
     if not archive.exists():
         if shutil.disk_usage(root).free<8*2**30:raise ValueError('Need 8 GiB free for bounded graphics build')
         partial=archive.with_suffix('.partial')
@@ -70,8 +77,8 @@ def build(root,prior,jobs=2):
         (ndk/'.firetabs-extraction-complete').write_text(NDK_SHA1+'\n')
     if '30.0.16248370' not in (ndk/'source.properties').read_text():raise ValueError('Unexpected NDK revision')
     toolchain=ndk/'toolchains/llvm/prebuilt/linux-x86_64';bin=toolchain/'bin'
-    cross=root/'android-armv7.ini'
-    cross.write_text("[binaries]\n"+f"c = '{bin}/armv7a-linux-androideabi34-clang'\ncpp = ['{bin}/armv7a-linux-androideabi34-clang++', '-fno-exceptions', '-static-libstdc++']\nar = '{bin}/llvm-ar'\nstrip = '{bin}/llvm-strip'\npkg-config = '/usr/bin/pkg-config'\n[properties]\nneeds_exe_wrapper = true\n[host_machine]\nsystem = 'android'\ncpu_family = 'arm'\ncpu = 'armv7-a'\nendian = 'little'\n")
+    cross=root/('android-'+architecture+'.ini')
+    cross.write_text("[binaries]\n"+f"c = '{bin}/{compiler_target}-clang'\ncpp = ['{bin}/{compiler_target}-clang++', '-fno-exceptions', '-static-libstdc++']\nar = '{bin}/llvm-ar'\nstrip = '{bin}/llvm-strip'\npkg-config = '/usr/bin/pkg-config'\n[properties]\nneeds_exe_wrapper = true\n[host_machine]\nsystem = 'android'\ncpu_family = '{cpu_family}'\ncpu = '{cpu}'\nendian = 'little'\n")
     meson=prior/'tools/bin/meson';host=prior/'host-tools/bin';prefix=root/'target'
     env=dict(os.environ,PATH=str(host)+':'+str(prior/'tools/bin')+':'+os.environ['PATH'],PKG_CONFIG_LIBDIR=str(prefix/'lib/pkgconfig'),PKG_CONFIG_PATH='')
     command('drm-configure',[meson,'setup',root/'drm-build',root/'libdrm-2.4.133','--cross-file',cross,'--prefix',prefix,'--libdir=lib',
@@ -94,4 +101,4 @@ def build(root,prior,jobs=2):
     if any(p.name in forbidden for p in prefix.rglob('*.so*')):raise ValueError('Link-only Android library unexpectedly installed')
     report['compiled']=True;save();return report
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True);p.add_argument('--prior',type=Path,required=True);p.add_argument('--jobs',type=int,default=2);a=p.parse_args();os.nice(10);build(a.root,a.prior,a.jobs)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',type=Path,required=True);p.add_argument('--prior',type=Path,required=True);p.add_argument('--jobs',type=int,default=2);p.add_argument('--architecture',choices=['arm','arm64'],default='arm');p.add_argument('--ndk-archive',type=Path);a=p.parse_args();os.nice(10);build(a.root,a.prior,a.jobs,a.architecture,a.ndk_archive)

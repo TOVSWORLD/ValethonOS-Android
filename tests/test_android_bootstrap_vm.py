@@ -18,7 +18,7 @@ class AndroidBootstrapVM(unittest.TestCase):
  def test_actual_apex_exit_zero_required_and_prior_failure_rejected(self):
   d=b"init first stage started!\ninit second stage started!\nService 'apexd-bootstrap' (pid 3) exited with status 0\n"
   self.assertTrue(assess(d)['passed'])
-  for error in [b'Kernel panic',b'Failed to setup cpuset cgroup',b'bootstrap-apexd-failed']:
+  for error in [b'Kernel panic',b'Failed to setup cpuset cgroup',b'bootstrap-apexd-failed',b'bpfloader-failed',b'reboot: Restarting system',b'critical process',b'InitFatalReboot']:
    self.assertFalse(assess(d+error)['passed'])
 
 class PlatformFstabVm(unittest.TestCase):
@@ -29,3 +29,15 @@ class PlatformFstabVm(unittest.TestCase):
 
  def test_named_lookup_cannot_be_hidden_by_unpartitioned_disk_model(self):
   with self.assertRaisesRegex(ValueError,'named GPT'):vm_ramdisk(gzip.compress(archive(entries())))
+
+
+class LaterStartupAssessment(unittest.TestCase):
+ def test_first_stage_pass_does_not_claim_framework_startup(self):
+  from validate_android_bootstrap_vm import assess_startup
+  self.assertFalse(assess_startup(b"init first stage started!\ninit second stage started!")['framework_startup_reached'])
+ def test_framework_requires_positive_start_and_no_fatal_or_context_block(self):
+  from validate_android_bootstrap_vm import assess_startup
+  data=b"init: processing action (boot) from init.rc\ninit: ... started service 'zygote' has pid 42\n"
+  self.assertTrue(assess_startup(data)['framework_startup_reached'])
+  for error in [b'Kernel panic',b'critical process',b'InitFatalReboot',b"Could not start service 'vendor.keymint-default'"]:
+   self.assertFalse(assess_startup(data+error)['framework_startup_reached'])

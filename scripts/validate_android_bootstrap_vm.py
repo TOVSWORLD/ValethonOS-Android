@@ -51,13 +51,23 @@ def vm_ramdisk(data,device='/dev/block/vda'):
  out+=bytes(-len(out)%512)
  return gzip.compress(out,mtime=0),{'changed_entry':'fstab.douglas','change':'tablet system lookup -> '+device,'original_android_init_sha256':report['entries']['init']['sha256'],'original_android_init_unchanged':True}
 
+def assess_startup(data):
+ def started(name):return bool(re.search(rb"\.\.\. started service '"+name+rb"' has pid",data))
+ keymint_error=b"Could not start service 'vendor.keymint-default'" in data
+ sharedsecret_error=any(b'name=android.hardware.security.sharedsecret.ISharedSecret/gatekeeper' in line and b'default_android_service' in line for line in data.splitlines())
+ boot=b'processing action (boot)' in data;zygote=started(b'zygote')
+ failed=any(x in data for x in [b'Kernel panic',b'critical process',b'InitFatalReboot',b'bootstrap-apexd-failed',b'bpfloader-failed',b'reboot: Restarting system'])
+ return {'keymint_service_started':started(b'vendor.keymint-default'),'keymint_service_label_failure':keymint_error,'gatekeeper_sharedsecret_context_denial':sharedsecret_error,'keystore_module_hash_ready':any(b'keystore.module_hash.sent' in line and b'already set' in line for line in data.splitlines()),'art_boot_completed':bool(re.search(rb"Service 'art_boot'.*exited with status 0",data)),'boot_action_reached':boot,'zygote_service_started':zygote,'surfaceflinger_service_started':started(b'surfaceflinger'),'boot_animation_service_started':started(b'bootanim'),'framework_startup_reached':boot and zygote and not failed and not keymint_error and not sharedsecret_error}
+
 def assess(data):
  first=b'init first stage started!' in data;second=b'init second stage started!' in data
  apex=bool(re.search(rb"Service 'apexd-bootstrap'.*exited with status 0",data))
- failed=any(s in data for s in [b'Kernel panic',b'bootstrap-apexd-failed',b'Failed to setup cpuset cgroup'])
- return {'first_stage_started':first,'second_stage_started':second,'system_mounted':b'target=/system,type=ext4)=0: Success' in data,'selinux_policy_load_reached':b'Loading SELinux policy' in data,'legacy_cpuset_setup_failed':b'Failed to setup cpuset cgroup' in data,'apex_bootstrap_exited_zero':apex,'bootstrap_failure_reboot':b'bootstrap-apexd-failed' in data,'kernel_panic':b'Kernel panic' in data,'critical_service_abort':b'critical process' in data,'init_fatal_reboot':b'InitFatalReboot' in data,'post_fs_data_reached':b'processing action (post-fs-data)' in data,'passed':first and second and apex and not failed}
+ reboot=any(s in data for s in [b'bootstrap-apexd-failed',b'bpfloader-failed',b'reboot: Restarting system',b'Got shutdown_command'])
+ failed=reboot or any(s in data for s in [b'Kernel panic',b'Failed to setup cpuset cgroup',b'critical process',b'InitFatalReboot'])
+ return {**assess_startup(data),'first_stage_started':first,'second_stage_started':second,'system_mounted':b'target=/system,type=ext4)=0: Success' in data,'selinux_policy_load_reached':b'Loading SELinux policy' in data,'legacy_cpuset_setup_failed':b'Failed to setup cpuset cgroup' in data,'apex_bootstrap_exited_zero':apex,'bootstrap_failure_reboot':reboot,'kernel_panic':b'Kernel panic' in data,'critical_service_abort':b'critical process' in data,'init_fatal_reboot':b'InitFatalReboot' in data,'post_fs_data_reached':b'processing action (post-fs-data)' in data,'passed':first and second and apex and not failed}
 
-def run(kernel,kernel_sha,android_ramdisk,ramdisk_sha,system,system_sha,output,virtualization='on',hardware='mt8163',partition_disk=None):
+def run(kernel,kernel_sha,android_ramdisk,ramdisk_sha,system,system_sha,output,virtualization='on',hardware='mt8163',partition_disk=None,duration_seconds=120):
+ if duration_seconds not in [120,300,600]:raise ValueError('Explicit bounded VM observation required')
  if hardware not in ['douglas','mt8163']:raise ValueError('Explicit documented hardware property required')
  for path,digest in [(kernel,kernel_sha),(android_ramdisk,ramdisk_sha),(system,system_sha)]:
   if not re.fullmatch('[a-f0-9]{64}',digest) or sha_file(path)!=digest:raise ValueError('Exact built input digest required')
@@ -70,7 +80,7 @@ def run(kernel,kernel_sha,android_ramdisk,ramdisk_sha,system,system_sha,output,v
  try:
   with selectors.DefaultSelector() as s:
    s.register(p.stdout,selectors.EVENT_READ)
-   while time.monotonic()-began<120 and len(data)<8*1024*1024:
+   while time.monotonic()-began<duration_seconds and len(data)<8*1024*1024:
     for key,_ in s.select(.1):data.extend(os.read(key.fd,65536))
     if b'Kernel panic' in data or p.poll() is not None:break
  finally:
@@ -78,10 +88,10 @@ def run(kernel,kernel_sha,android_ramdisk,ramdisk_sha,system,system_sha,output,v
   try:p.wait(timeout=5)
   except subprocess.TimeoutExpired:p.kill();p.wait(timeout=5)
  (output/'boot-private.log').write_bytes(data)
- result={'scope':'Actual compiled Android init/system VM bootstrap; not tablet Linux/Android qualification',**assess(data),**model,'kernel_sha256':kernel_sha,'android_ramdisk_sha256':ramdisk_sha,'system_sha256':system_sha,'vm_ramdisk_sha256':hashlib.sha256(rd).hexdigest(),'vm_only_modification':delta,'system_read_only':True,'selinux_enforcing_requested':True,'network_attached':False,'virtualization':virtualization,'hardware_boot_property':hardware,'elapsed_seconds':round(time.monotonic()-began,3),'log_sha256':hashlib.sha256(data).hexdigest()}
+ result={'scope':'Actual compiled Android init/system VM bootstrap; not tablet Linux/Android qualification',**assess(data),**model,'kernel_sha256':kernel_sha,'android_ramdisk_sha256':ramdisk_sha,'system_sha256':system_sha,'vm_ramdisk_sha256':hashlib.sha256(rd).hexdigest(),'vm_only_modification':delta,'system_read_only':True,'selinux_enforcing_requested':True,'network_attached':False,'virtualization':virtualization,'hardware_boot_property':hardware,'duration_limit_seconds':duration_seconds,'elapsed_seconds':round(time.monotonic()-began,3),'log_sha256':hashlib.sha256(data).hexdigest()}
  (output/'result.json').write_text(json.dumps(result,indent=2)+'\n');return result
 if __name__=='__main__':
  p=argparse.ArgumentParser(description=__doc__)
  for n in ['kernel','android-ramdisk','system','output']:p.add_argument('--'+n,type=Path,required=True)
  for n in ['kernel-sha','ramdisk-sha','system-sha']:p.add_argument('--'+n,required=True)
- p.add_argument('--virtualization',choices=['on','off'],default='on');p.add_argument('--hardware',choices=['douglas','mt8163'],default='mt8163');p.add_argument('--partition-disk',type=Path);a=p.parse_args();r=run(a.kernel,a.kernel_sha,a.android_ramdisk,a.ramdisk_sha,a.system,a.system_sha,a.output,a.virtualization,a.hardware,a.partition_disk);print(json.dumps(r));raise SystemExit(0 if r['passed'] else 1)
+ p.add_argument('--virtualization',choices=['on','off'],default='on');p.add_argument('--hardware',choices=['douglas','mt8163'],default='mt8163');p.add_argument('--partition-disk',type=Path);p.add_argument('--duration-seconds',type=int,choices=[120,300,600],default=120);a=p.parse_args();r=run(a.kernel,a.kernel_sha,a.android_ramdisk,a.ramdisk_sha,a.system,a.system_sha,a.output,a.virtualization,a.hardware,a.partition_disk,a.duration_seconds);print(json.dumps(r));raise SystemExit(0 if r['passed'] else 1)

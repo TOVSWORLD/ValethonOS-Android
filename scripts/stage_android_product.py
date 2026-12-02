@@ -13,11 +13,15 @@ def plan(aosp,graphics):
     if record.get('runtime_verified') is not False or record['source_build'].get('compiled') is not True:raise ValueError('Expected compiled, not runtime-qualified graphics package')
     expected={'libEGL_valethon.so','libGLESv1_CM_valethon.so','libGLESv2_valethon.so','libgallium_dri.so'}
     if set(record['libraries'])!=expected:raise ValueError('Complete four-library Bionic runtime required')
+    architecture=record['source_build'].get('architecture','arm')
+    if architecture not in ['arm','arm64']:raise ValueError('Unknown graphics architecture')
+    board=(ROOT/'projects/firetabs-android/android-integration/device/BoardConfig.mk').read_text()
+    if 'TARGET_ARCH := '+architecture+'\n' not in board:raise ValueError('Graphics package ABI must match the product architecture')
     copies={}
     for name,facts in record['libraries'].items():
-        p=graphics/'arm'/name;data=p.read_bytes();info=elf_info(data)
+        p=graphics/architecture/name;data=p.read_bytes();info=elf_info(data,architecture)
         if hashlib.sha256(data).hexdigest()!=facts['sha256'] or info['soname']!=name:raise ValueError('Graphics ELF/hash mismatch')
-        copies[aosp/'vendor/valethon/graphics/arm'/name]=data
+        copies[aosp/'vendor/valethon/graphics'/architecture/name]=data
     for name in ['Android.bp','graphics-product.mk','NOTICE','artifact-manifest.json']:
         data=(graphics/name).read_bytes()
         if name!='artifact-manifest.json' and hashlib.sha256(data).hexdigest()!=record.get('package_files',{}).get(name):raise ValueError('Generated package metadata hash mismatch')

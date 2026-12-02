@@ -1,9 +1,8 @@
-# ARM32 userspace on the physically qualified arm64 maintained kernel.
-TARGET_ARCH := arm
-# Cortex-A53 uses the ARMv8 instruction set in 32-bit execution mode.
+# Native arm64 userspace required by Android network/BPF services on ACK6.18.
+TARGET_ARCH := arm64
 TARGET_ARCH_VARIANT := armv8-a
 TARGET_CPU_VARIANT := cortex-a53
-TARGET_CPU_ABI := armeabi-v7a
+TARGET_CPU_ABI := arm64-v8a
 TARGET_BOARD_PLATFORM := mt8163
 TARGET_BOOTLOADER_BOARD_NAME := douglas
 TARGET_NO_BOOTLOADER := true

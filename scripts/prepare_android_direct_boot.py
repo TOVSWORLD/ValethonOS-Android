@@ -46,16 +46,20 @@ def ramdisk(data):
         if name=='fstab.douglas':fstab=archive[begin:end]
     else:raise ValueError('Android cpio trailer missing')
     if 'init' not in entries or not stat.S_ISREG(entries['init']['mode']) or not entries['init']['mode']&0o111:raise ValueError('Executable first-stage init required')
-    if len(init)<52 or init[:6]!=b'\x7fELF\x01\x01' or struct.unpack_from('<H',init,18)[0]!=40:raise ValueError('ARM32 first-stage init required')
-    phoff=struct.unpack_from('<I',init,28)[0];entsize,count=struct.unpack_from('<HH',init,42)
-    if entsize!=32 or not 1<=count<=128 or phoff+count*entsize>len(init):raise ValueError('Invalid init ELF program headers')
+    if len(init)<52 or init[:4]!=b'\x7fELF' or init[5]!=1:raise ValueError('Little-endian Android ARM init required')
+    if init[4]==1 and struct.unpack_from('<H',init,18)[0]==40:
+        architecture='arm';phoff=struct.unpack_from('<I',init,28)[0];entsize,count=struct.unpack_from('<HH',init,42);expected_entsize=32
+    elif init[4]==2 and len(init)>=64 and struct.unpack_from('<H',init,18)[0]==183:
+        architecture='arm64';phoff=struct.unpack_from('<Q',init,32)[0];entsize,count=struct.unpack_from('<HH',init,54);expected_entsize=56
+    else:raise ValueError('ARM32 or AArch64 first-stage init required')
+    if entsize!=expected_entsize or not 1<=count<=128 or phoff+count*entsize>len(init):raise ValueError('Invalid init ELF program headers')
     if any(struct.unpack_from('<I',init,phoff+i*entsize)[0]==3 for i in range(count)):raise ValueError('First-stage init must not require a dynamic interpreter')
     if 'fstab.mt8163' in entries and (entries['fstab.mt8163']['sha256']!=entries.get('fstab.douglas',{}).get('sha256') or not stat.S_ISREG(entries['fstab.mt8163']['mode'])):raise ValueError('Platform fstab alias must match exact system-only fstab')
     expected=(ROOT/'projects/firetabs-android/android-integration/device/init/fstab.douglas').read_bytes()
     if sha(data) in [GROUPED_BASE_RAMDISK,'71aa869ffb0805bbd4f986b650f3f8c51e1ff4f4d3776e92f10f622224e36873']:
         expected=expected.replace(b'/dev/block/platform/soc/11230000.mmc/by-name/system',b'/dev/block/mmcblk0p14')
     if 'fstab.douglas' not in entries or fstab!=expected:raise ValueError('Exact system-only first-stage fstab required')
-    return archive,{'compressed_sha256':sha(data),'unpacked_bytes':len(archive),'unpacked_sha256':sha(archive),'entries':entries,'identical_directory_duplicates':duplicates,'first_stage_init_arm32_static':True,'exact_system_only_fstab':True}
+    return archive,{'compressed_sha256':sha(data),'unpacked_bytes':len(archive),'unpacked_sha256':sha(archive),'entries':entries,'identical_directory_duplicates':duplicates,'first_stage_init_architecture':architecture,'first_stage_init_static':True,'first_stage_init_arm32_static':architecture=='arm','first_stage_init_arm64_static':architecture=='arm64','exact_system_only_fstab':True}
 
 def input_contract(image_digest,ramdisk_digest,qualification=None):
     if qualification is None:
