@@ -46,3 +46,9 @@ class AndroidInstallSafety(unittest.TestCase):
    with self.assertRaisesRegex(ValueError,'case-bound'):d.load_selector(case,other)
    selected.unlink();selected.symlink_to(other)
    with self.assertRaisesRegex(ValueError,'case-bound'):d.load_selector(case,selected)
+
+ def test_current_test_system_can_differ_from_original_rollback_without_relaxing_preflight(self):
+  m={'expected_boot_before_sha256':'a'*64,'expected_system_before_sha256':'b'*64,'files':{'original_system':{'sha256':'c'*64}}}
+  with patch.object(d,'inputs',return_value=m),patch.object(d,'preflight') as check:
+   result=d.run(Path('/unused'),unittest.mock.Mock(),'preflight')
+   self.assertTrue(result['passed']);self.assertEqual(check.call_args.args[-1],'b'*64);self.assertEqual(m['files']['original_system']['sha256'],'c'*64)

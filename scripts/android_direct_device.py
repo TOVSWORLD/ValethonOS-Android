@@ -14,6 +14,7 @@ def chunks(size):
 def inputs(case):
     m=json.loads((case/'case-manifest-private.json').read_text())
     if m.get('scope')!='android-t1-1' or m.get('recovery_sha256')!=RECOVERY_SHA:raise ValueError('Exact Android T1/recovery contract required')
+    if 'expected_system_before_sha256' in m and (not isinstance(m['expected_system_before_sha256'],str) or not re.fullmatch('[a-f0-9]{64}',m['expected_system_before_sha256'])):raise ValueError('Pinned pre-install system digest required')
     sizes={'boot':BOOT_BYTES,'system':SYSTEM_BYTES,'original_boot':BOOT_BYTES,'original_system':SYSTEM_BYTES}
     for key,name in FILES.items():
         p=case/name;row=m['files'][key]
@@ -75,7 +76,7 @@ def write_system(adb,path,expected_hash,log,log_path):
 def run(case,adb,action):
     m=inputs(case)
     if action=='preflight':
-        preflight(adb,case,m,m['expected_boot_before_sha256'],m['files']['original_system']['sha256'])
+        preflight(adb,case,m,m['expected_boot_before_sha256'],m.get('expected_system_before_sha256',m['files']['original_system']['sha256']))
         return {'scope':'Read-only physical TWRP preflight','passed':True,'written':False}
     if action=='verify-installed':
         preflight(adb,case,m,m['files']['boot']['sha256'],m['files']['system']['sha256'])
@@ -89,7 +90,7 @@ def run(case,adb,action):
         adb.run(['reboot']);return {'boot_requested':True,'automatic_retry':False}
     if action not in {'install','rollback'}:raise ValueError('Unknown action')
     if action=='install':
-        expected_boot=m['expected_boot_before_sha256'];expected_system=m['files']['original_system']['sha256'];system_key='system';boot_key='boot'
+        expected_boot=m['expected_boot_before_sha256'];expected_system=m.get('expected_system_before_sha256',m['files']['original_system']['sha256']);system_key='system';boot_key='boot'
     else:
         prior=json.loads((case/'install-receipt-private.json').read_text())
         if prior.get('candidate_boot_sha256')!=m['files']['boot']['sha256'] or not prior.get('system_write_started'):raise ValueError('Owned install attempt required before rollback')
