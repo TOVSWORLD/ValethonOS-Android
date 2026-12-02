@@ -22,6 +22,16 @@ def arm64_elf(path):
     if len(data)<64 or data[:6]!=b'\x7fELF\x02\x01' or struct.unpack_from('<H',data,18)[0]!=183:raise ValueError('Native AArch64 ELF required: '+path.name)
     return {'bytes':path.stat().st_size,'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'class':'ELF64','machine':'AArch64'}
 
+def graphics_contexts(product):
+    context_file=product/'system/vendor/etc/selinux/vendor_file_contexts'
+    if not context_file.is_file():raise ValueError('Built vendor file contexts required')
+    rules=[line.split() for line in context_file.read_text().splitlines() if line.strip() and not line.lstrip().startswith('#')]
+    names=['libEGL_valethon.so','libGLESv1_CM_valethon.so','libGLESv2_valethon.so','libgallium_dri.so']
+    for name in names:
+        path='/system/vendor/lib64/'+('' if name=='libgallium_dri.so' else 'egl/')+name
+        if not any(len(rule)>=2 and rule[-1]=='u:object_r:same_process_hal_file:s0' and re.fullmatch(rule[0],path) for rule in rules):raise ValueError('Missing ARM64 graphics execution label: '+name)
+    return True
+
 def arm64_outputs(product):
     paths=['system/bin/app_process64','system/bin/servicemanager','system/bin/surfaceflinger','system/vendor/bin/hw/android.hardware.security.keymint-service.nonsecure']
     paths+=['system/vendor/lib64/'+('' if name=='libgallium_dri.so' else 'egl/')+name for name in ['libEGL_valethon.so','libGLESv1_CM_valethon.so','libGLESv2_valethon.so','libgallium_dri.so']]
@@ -117,12 +127,13 @@ def audit(aosp_root, product_out, module_info, aapt2, architecture=None):
         raise ValueError('System image exceeds existing partition')
     abi=arm64_outputs(product) if architecture=='arm64' else {}
     if architecture=='arm64':
+        graphics_contexts(product)
         properties=(product/'system/vendor/build.prop').read_text()
         if not re.search(r'^ro.zygote=zygote64$',properties,re.M):raise ValueError('Built native64 zygote property required')
         from prepare_android_direct_boot import ramdisk as inspect_ramdisk
         _,init=inspect_ramdisk(ramdisk.read_bytes())
         if init['first_stage_init_architecture']!='arm64':raise ValueError('Built static arm64 first-stage init required')
-    return {'native_architecture':architecture,'native_abi_outputs':abi,'scope': 'Actual built-output package/size audit, not tablet runtime',
+    return {'native_architecture':architecture,'native_abi_outputs':abi,'vendor_graphics_contexts_verified':architecture=='arm64','scope': 'Actual built-output package/size audit, not tablet runtime',
             'packages': packages, 'webview_package': package.group(1),
             'webview_version': version.group(1) if version else None,
             'expanded_system_bytes': expanded_size, 'system_limit_bytes': LIMIT,

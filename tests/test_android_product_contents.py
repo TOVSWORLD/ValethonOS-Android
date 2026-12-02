@@ -111,3 +111,11 @@ class ProductContentsAudit(unittest.TestCase):
     def test_native_arm64_check_rejects_a_32bit_binary(self):
         path=self.product/'native';path.write_bytes(b'\x7fELF\x01\x01'+bytes(58))
         with self.assertRaisesRegex(ValueError,'AArch64'):contents.arm64_elf(path)
+
+
+    def test_flat_system_arm64_graphics_need_the_same_process_hal_label(self):
+        path=self.product/'system/vendor/etc/selinux/vendor_file_contexts';path.parent.mkdir(parents=True)
+        rules=(Path(__file__).resolve().parents[1]/'projects/firetabs-android/android-integration/device/sepolicy/file_contexts').read_text();path.write_text(rules)
+        self.assertTrue(contents.graphics_contexts(self.product))
+        path.write_text(rules.replace('/(vendor|system/vendor)/lib(64)?/','/vendor/lib/'))
+        with self.assertRaisesRegex(ValueError,'Missing ARM64 graphics'):contents.graphics_contexts(self.product)
