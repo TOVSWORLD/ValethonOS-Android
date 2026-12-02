@@ -1,0 +1,56 @@
+{
+  "scope": "Grouped Android cpuset/PSI kernel compilation and independent bounds check; no tablet qualification",
+  "observed_date": "2026-11-21",
+  "parent_image_sha256": "c83baf995268af14e0a4ba3faac683ee2ee4d6d1c4717a675d7eaccea20337b6",
+  "artifacts": {
+    "arch/arm64/boot/Image": "bca524af3c540c3f1d9dbadba7c4608b657e9b6f606e3c73d3074da316e50972",
+    "arch/arm64/boot/Image.gz": "b806f1bf930c5d2c37154234d3386ceb37641fd461066be349014e5b0aff69af",
+    ".config": "3ece1425c3d60a87a4f21d44aca38d81b18918c0a956432235328478ffafb30a",
+    "System.map": "640bb96e3fb15980e93390bfacea3b00d90819ceeec822447fda300425749704"
+  },
+  "configuration_delta": {
+    "CONFIG_PSI": [
+      "n",
+      "y"
+    ],
+    "CONFIG_PSI_DEFAULT_DISABLED": [
+      null,
+      "n"
+    ],
+    "CONFIG_CPUSETS_V1": [
+      "n",
+      "y"
+    ],
+    "CONFIG_PROC_PID_CPUSET": [
+      null,
+      "y"
+    ]
+  },
+  "artifact_hashes_verified": true,
+  "bounded_android_config_delta_verified": true,
+  "original_loader_decoded_size_fits": true,
+  "size": {
+    "scope": "File lengths/header memory requirement only; no board placement or boot qualification",
+    "image_bytes": 27087360,
+    "image_sha256": "bca524af3c540c3f1d9dbadba7c4608b657e9b6f606e3c73d3074da316e50972",
+    "gzip_bytes": 9571210,
+    "gzip_sha256": "b806f1bf930c5d2c37154234d3386ceb37641fd461066be349014e5b0aff69af",
+    "gzip_header_hex": "1f8b0800000000000203",
+    "gzip_round_trip_verified": true,
+    "text_offset": 0,
+    "image_size": 28573696,
+    "flags": 10,
+    "declared_runtime_bytes_beyond_file": 1486336,
+    "lk_checked_output_capacity_bytes": 29360128,
+    "decoded_file_fits_lk_capacity": true,
+    "lk_output_capacity_margin_bytes": 2272768,
+    "appended_dt_bytes": null,
+    "placement_base_alignment_bytes": 2097152,
+    "physical_destination_selected": false,
+    "boot_verified": false
+  },
+  "compile_elapsed_seconds": 3692.959552526474,
+  "hardware_execution": false,
+  "actual_android_vm_with_final_security_components_passed": false,
+  "remaining": "Build/install required engineering security services into the image, then grouped real-Android VM and tablet qualification"
+}

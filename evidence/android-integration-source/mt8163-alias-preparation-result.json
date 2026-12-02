@@ -1,0 +1,97 @@
+{
+  "scope": "Offline-qualified platform-name compatibility correction; physical acceptance pending",
+  "base_native_source_commit": "b57c6607a4e5123e1c67988307de71a045a7d821",
+  "aliases": {
+    "scope": "Exact offline platform-name aliases, no new native build",
+    "base_system_sha256": "036e7b77b97eba8c4083e338c1f7d4d4b879b4a269a963f2751c5e75529f7f18",
+    "base_ramdisk_sha256": "a7582a85a4201e912586dab0e4fe6351896e51ec7558c0e4b089ff15d67c5c01",
+    "system_raw_sha256": "b53b0fc4c0b3d7c843d4c825ce5e520a87975e7f3cb552e7baaadbb830c446ab",
+    "ramdisk_sha256": "71aa869ffb0805bbd4f986b650f3f8c51e1ff4f4d3776e92f10f622224e36873",
+    "ramdisk": {
+      "only_added_entry": "fstab.mt8163",
+      "original_entries_unchanged": true,
+      "init_unchanged": true,
+      "base_sha256": "a7582a85a4201e912586dab0e4fe6351896e51ec7558c0e4b089ff15d67c5c01",
+      "result_sha256": "71aa869ffb0805bbd4f986b650f3f8c51e1ff4f4d3776e92f10f622224e36873"
+    },
+    "system_aliases": [
+      {
+        "source": "/system/vendor/etc/fstab.douglas",
+        "alias": "/system/vendor/etc/fstab.mt8163",
+        "same_inode_verified": true,
+        "selinux_label_preserved": true
+      },
+      {
+        "source": "/system/vendor/etc/init/hw/init.douglas.rc",
+        "alias": "/system/vendor/etc/init/hw/init.mt8163.rc",
+        "same_inode_verified": true,
+        "selinux_label_preserved": true
+      }
+    ],
+    "alias_only_delta_verified": true,
+    "selinux_labels_preserved": true,
+    "filesystem_check_passed": true,
+    "kernel_changed": false,
+    "physical_execution_admitted": false
+  },
+  "vm": {
+    "mt8163-on": {
+      "passed": true,
+      "hardware_boot_property": "mt8163",
+      "virtualization": "on",
+      "first_stage_started": true,
+      "second_stage_started": true,
+      "apex_bootstrap_exited_zero": true,
+      "post_fs_data_reached": true,
+      "kernel_panic": false,
+      "critical_service_abort": false,
+      "init_fatal_reboot": false,
+      "system_read_only": true,
+      "network_attached": false,
+      "kernel_sha256": "bca524af3c540c3f1d9dbadba7c4608b657e9b6f606e3c73d3074da316e50972",
+      "android_ramdisk_sha256": "71aa869ffb0805bbd4f986b650f3f8c51e1ff4f4d3776e92f10f622224e36873",
+      "system_sha256": "b53b0fc4c0b3d7c843d4c825ce5e520a87975e7f3cb552e7baaadbb830c446ab"
+    },
+    "mt8163-off": {
+      "passed": true,
+      "hardware_boot_property": "mt8163",
+      "virtualization": "off",
+      "first_stage_started": true,
+      "second_stage_started": true,
+      "apex_bootstrap_exited_zero": true,
+      "post_fs_data_reached": true,
+      "kernel_panic": false,
+      "critical_service_abort": false,
+      "init_fatal_reboot": false,
+      "system_read_only": true,
+      "network_attached": false,
+      "kernel_sha256": "bca524af3c540c3f1d9dbadba7c4608b657e9b6f606e3c73d3074da316e50972",
+      "android_ramdisk_sha256": "71aa869ffb0805bbd4f986b650f3f8c51e1ff4f4d3776e92f10f622224e36873",
+      "system_sha256": "b53b0fc4c0b3d7c843d4c825ce5e520a87975e7f3cb552e7baaadbb830c446ab"
+    },
+    "douglas-on": {
+      "passed": true,
+      "hardware_boot_property": "douglas",
+      "virtualization": "on",
+      "first_stage_started": true,
+      "second_stage_started": true,
+      "apex_bootstrap_exited_zero": true,
+      "post_fs_data_reached": true,
+      "kernel_panic": false,
+      "critical_service_abort": false,
+      "init_fatal_reboot": false,
+      "system_read_only": true,
+      "network_attached": false,
+      "kernel_sha256": "bca524af3c540c3f1d9dbadba7c4608b657e9b6f606e3c73d3074da316e50972",
+      "android_ramdisk_sha256": "71aa869ffb0805bbd4f986b650f3f8c51e1ff4f4d3776e92f10f622224e36873",
+      "system_sha256": "b53b0fc4c0b3d7c843d4c825ce5e520a87975e7f3cb552e7baaadbb830c446ab"
+    }
+  },
+  "boot_sha256": "acb9fd59611d73e6ec68ca8f16ff1e064a216d9afb7fba38416ca964a6ce676c",
+  "boot_payload_bytes": 10926080,
+  "androidboot_hardware": "mt8163",
+  "hardware_dt_nodes_unchanged": true,
+  "original_loader_roundtrip_passed": true,
+  "new_native_build": false,
+  "tablet_boot_verified": false
+}

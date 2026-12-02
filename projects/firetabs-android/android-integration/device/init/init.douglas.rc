@@ -1,0 +1,2 @@
+# Hardware lookup alias retained for the bootloader hardware name.
+# Volatile data and USB actions live in /system/etc/init/valethon-first-home.rc.

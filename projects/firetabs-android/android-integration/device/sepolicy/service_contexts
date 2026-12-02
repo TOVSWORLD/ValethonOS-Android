@@ -1,0 +1,2 @@
+# AIDL engineering Gatekeeper publishes a separate shared-secret instance.
+android.hardware.security.sharedsecret.ISharedSecret/gatekeeper u:object_r:hal_sharedsecret_service:s0
