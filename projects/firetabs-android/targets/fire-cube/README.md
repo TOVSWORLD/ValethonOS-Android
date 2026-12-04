@@ -10,6 +10,8 @@ Status: **proposed; exact hardware TBD; no device tests run.** This is a sibling
 | Supported boot and stock recovery routes | TBD |
 | Android platform, maintained kernel, vendor compatibility and update policy | TBD |
 
+Track this target in [Android feature #458](https://github.com/TOVSWORLD/ValethonOS-Android/issues/458) on the [Android delivery board](https://github.com/users/TOVSWORLD/projects/4).
+
 ## Reference leads, not a device selection
 
 - [Amazon’s model identifiers](https://developer.amazon.com/docs/device-specs/identify-fire-tv-devices) distinguish the three generations. Do not infer identity from a MAC address.
