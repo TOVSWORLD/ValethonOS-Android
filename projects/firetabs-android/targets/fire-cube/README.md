@@ -1,13 +1,14 @@
 # Fire TV Cube target
 
-Status: **proposed; exact hardware TBD; no device tests run.** This is a sibling hardware target in [ValethonOS for Android](../../README.md), not a new OS product or an extension of the Fire HD 8 release gates. The target is a single, maintained Android TV-capable installation, not a dual-boot requirement. The [Kodi experience](../../../valethonos-kodi/SPEC.md) is a separate product that can also run on stock platforms.
+Status: **proposed; first-generation hardware and installed firmware identified; no device tests run.** This is a sibling hardware target in [ValethonOS for Android](../../README.md), not a new OS product or an extension of the Fire HD 8 release gates. The target is a single, maintained Android TV-capable installation, not a dual-boot requirement. The [Kodi experience](../../../valethonos-kodi/SPEC.md) is a separate product that can also run on stock platforms.
 
 | Device intake | Value |
 |---|---|
-| Generation, model/build ID, codename, SoC and ABI | TBD |
-| Installed Fire OS build, Android API, kernel and patch level | TBD |
-| RAM/storage and partition layout | TBD |
-| Supported boot and stock recovery routes | TBD |
+| Generation | Amazon Fire TV Cube (1st Gen), confirmed on the device’s About screen |
+| Installed software | Fire OS 6.7.0.9 (NS6709/5669); Fire TV Home 6560194.1 |
+| Storage shown by Fire OS | 4.38 GB available of 12.43 GB at intake |
+| Model identifier, codename, SoC/ABI, Android API, kernel/patch level, RAM and partitions | Not verified on this unit |
+| Supported boot and stock recovery routes | TBD; no tests run |
 | Android platform, maintained kernel, vendor compatibility and update policy | TBD |
 
 Track this target in [Android feature #458](https://github.com/TOVSWORLD/ValethonOS-Android/issues/458) on the [Android delivery board](https://github.com/users/TOVSWORLD/projects/4).
