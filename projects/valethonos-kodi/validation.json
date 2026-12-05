@@ -1,0 +1,35 @@
+{
+  "project": "valethonos-kodi",
+  "stages": {
+    "platform_entry": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "skin_packaging": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "native_apps_and_library": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "protect_and_crestron": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "voice_and_notifications": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "update_rollback_and_soak": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    }
+  }
+}

@@ -12,6 +12,11 @@ apps, supported browsers, graphics, audio, video, networking, storage, power man
 updates, and enforcing SELinux. Document hardware absent from a device separately from
 hardware present but not supported by the port.
 
+## Hardware targets
+
+- Fire HD 8 (2017): initial target, with current delivery gates unchanged.
+- [Fire TV Cube](targets/fire-cube/): proposed TV-capable Android target; model, generation, build and qualification TBD.
+
 ## Working materials
 
 Shared paths remain at the repository root so existing source locks and commands work:

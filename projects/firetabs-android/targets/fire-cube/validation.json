@@ -1,0 +1,40 @@
+{
+  "project": "fire-cube",
+  "stages": {
+    "identity_and_stock_baseline": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "port_feasibility_and_recovery": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "kernel_compile": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "android_compile": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "boot_and_recovery": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "tv_hardware_and_streaming": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    },
+    "update_and_soak": {
+      "status": "not_run",
+      "revision": null,
+      "evidence": []
+    }
+  }
+}

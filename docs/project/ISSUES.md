@@ -1,14 +1,15 @@
 # Issue hierarchy and triage
 
 Use GitHub native parent/sub-issue relationships, not only lists of linked text.
-The repository has exactly two project parents: ValethonOS for Android and Crestron Panel.
+The repository has three project parents: ValethonOS for Android, Crestron Panel, and ValethonOS-Kodi. Fire TV Cube is a hardware target under the Android parent, not a fourth product.
 A parent issue tracks scope; it is not proof that the scope has been implemented.
 
-## Three levels
+## Delivery hierarchy
 
-1. Project parent (`level:project`): one per project; links scope and current evidence.
-2. Feature or investigation (`level:feature`): a concrete outcome under one project.
-3. Task (`level:task`): small reviewable work under a feature with acceptance and evidence.
+1. Epic (`level:epic`; legacy `level:project`): one product parent linking scope and evidence.
+2. Feature or investigation (`level:feature`): a concrete outcome under one epic.
+3. Phase (`level:phase`): a gated delivery stage under a feature when needed.
+4. Task (`level:task`): small reviewable work with acceptance and evidence.
 
 Bugs, questions and test reports can begin without a parent. Triage attaches actionable
 work to the relevant feature; do not invent epics just to file a question. Shared CI/docs
@@ -56,20 +57,23 @@ not a scheduled issue generator or evidence of approved implementation.
 
 - [ValethonOS for Android #2](https://github.com/TOVSWORLD/ValethonOS-Android/issues/2)
 - [Crestron Panel #3](https://github.com/TOVSWORLD/ValethonOS-Android/issues/3)
+- [ValethonOS-Kodi #461](https://github.com/TOVSWORLD/ValethonOS-Android/issues/461)
+- [Fire TV Cube #458](https://github.com/TOVSWORLD/ValethonOS-Android/issues/458) is a feature under Android #2.
 
 See `projects/github-setup.json` for feature/task and milestone identities.
 
 ## GitHub Projects
 
-The repository's Projects tab links two actual GitHub Projects, in addition to the
+The repository's Projects tab links three actual GitHub Projects, in addition to the
 source folders and parent/sub-issue hierarchy:
 
 - [ValethonOS for Android](https://github.com/users/TOVSWORLD/projects/4)
 - [Crestron Panel](https://github.com/users/TOVSWORLD/projects/5)
+- [ValethonOS-Kodi](https://github.com/users/TOVSWORLD/projects/6)
 
-Each contains its project/feature/task issues; shared repository issues appear in both.
-Status uses Todo, In Progress and Done, with closed completed tasks marked Done.
+The Android and Kodi boards use the same roadmap, phase, current-task and blocked views and delivery fields. Add issues to their applicable board; only cross-list work when it has a genuine shared scope.
 Board visibility is managed separately from repository visibility; it is private until
 the owner explicitly approves publication. The setup tool preserves board identities
 but does not synchronize membership/status automatically. Maintainers add new issues
 to their applicable board and update status when work changes.
+

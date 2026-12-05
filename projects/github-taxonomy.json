@@ -11,6 +11,11 @@
       "description": "Optional Crestron panel load and compatibility"
     },
     {
+      "name": "project:valethonos-kodi",
+      "color": "1d76db",
+      "description": "Shared Valethon-branded Kodi TV experience"
+    },
+    {
       "name": "level:project",
       "color": "5319e7",
       "description": "Legacy historical label; new top-level work uses level:epic"

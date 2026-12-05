@@ -1,8 +1,9 @@
 # ValethonOS for Android
 
-Two projects share one source and evidence repository. Their linked GitHub Projects are
-[ValethonOS for Android](https://github.com/users/TOVSWORLD/projects/4) and
-[Crestron Panel](https://github.com/users/TOVSWORLD/projects/5).
+Three projects share one source and evidence repository. Their linked GitHub Projects are
+[ValethonOS for Android](https://github.com/users/TOVSWORLD/projects/4),
+[Crestron Panel](https://github.com/users/TOVSWORLD/projects/5), and
+[ValethonOS-Kodi](https://github.com/users/TOVSWORLD/projects/6).
 
 Project source and scope:
 
@@ -10,6 +11,8 @@ Project source and scope:
   loads with a current maintained kernel appropriate to each Android release.
 - **[Crestron Panel](projects/crestron-panel/)** — optional single-application panel modes,
   supported Crestron Android clients and separate native panel compatibility research.
+- **[ValethonOS-Kodi](projects/valethonos-kodi/)** — ad-free, Valethon-branded Kodi Home across TV devices, with native streaming apps, cameras, room controls and voice/alerts.
+- **[Fire TV Cube target](projects/firetabs-android/targets/fire-cube/)** — proposed TV hardware target under ValethonOS for Android; exact device TBD.
 
 ## Current delivery
 
